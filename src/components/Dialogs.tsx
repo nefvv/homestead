@@ -5,6 +5,7 @@ import {
   FileJson,
   KeyRound,
   LockKeyhole,
+  RefreshCw,
   ShieldCheck,
   Upload,
 } from 'lucide-react'
@@ -22,8 +23,10 @@ import {
   createSession,
   decryptVault,
   encryptPlan,
-  readVault,
+  getSyncToken,
+  resolveVault,
   saveVault,
+  setSyncToken,
   type Session,
 } from '../lib/vault'
 import { FormError, Modal } from './ui'
@@ -331,16 +334,16 @@ export function AuthForm({
           try {
             let result: { plan: Plan; session: Session }
             if (mode === 'login') {
-              const vault = readVault(username)
+              const vault = await resolveVault(username)
               if (!vault)
                 throw new Error(
-                  'No vault found for that username on this browser. Create an account or restore a backup.',
+                  'No vault found for that username. Create an account or restore a backup.',
                 )
               result = await decryptVault(username, password, vault)
             } else {
-              if (readVault(username))
+              if (await resolveVault(username))
                 throw new Error(
-                  'This username already has a vault on this browser. Sign in or use another username.',
+                  'This username already has a vault. Sign in or use another username.',
                 )
               if (mode === 'create') {
                 if (password !== confirmation) throw new Error('The passwords do not match.')
@@ -463,6 +466,9 @@ export function ExportDialog({
   const [readable, setReadable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [syncCode, setSyncCode] = useState(getSyncToken())
+  const [syncBusy, setSyncBusy] = useState(false)
+  const [syncStatus, setSyncStatus] = useState('')
   const exportFile = async (encrypted: boolean) => {
     setBusy(true)
     setError('')
@@ -476,6 +482,30 @@ export function ExportDialog({
     } catch (problem) {
       setError(message(problem))
       setBusy(false)
+    }
+  }
+  const saveSync = async () => {
+    setSyncBusy(true)
+    setSyncStatus('')
+    setError('')
+    try {
+      setSyncToken(syncCode)
+      if (!syncCode.trim()) {
+        setSyncStatus('Cloud sync turned off on this device.')
+      } else if (session) {
+        const { synced } = await saveVault(plan, session)
+        setSyncStatus(
+          synced
+            ? 'Synced. Enter this same code on your other devices to keep them in step.'
+            : 'Saved the code, but could not reach the sync server just now. It will retry on your next change.',
+        )
+      } else {
+        setSyncStatus('Saved. Sign in to a private vault to start syncing.')
+      }
+    } catch (problem) {
+      setError(message(problem))
+    } finally {
+      setSyncBusy(false)
     }
   }
   return (
@@ -524,6 +554,37 @@ export function ExportDialog({
             <Download size={16} />
             Download JSON
           </button>
+        </div>
+        <div>
+          <span className="export-icon neutral">
+            <RefreshCw size={22} />
+          </span>
+          <h3>Sync across your devices</h3>
+          <p>
+            Paste the same sync code here and on your other devices to keep one private vault up
+            to date on all of them. Your password never leaves this device — only your already
+            encrypted vault (the same bytes as the encrypted backup above) is stored for sync.
+          </p>
+          <div className="stack-form" style={{ marginBottom: 14 }}>
+            <label>
+              Sync code
+              <input
+                type="text"
+                placeholder="Paste a sync code, or leave blank to turn sync off"
+                value={syncCode}
+                onChange={(event) => setSyncCode(event.target.value)}
+              />
+            </label>
+          </div>
+          <button
+            className="button secondary"
+            disabled={syncBusy}
+            onClick={() => void saveSync()}
+          >
+            <RefreshCw size={16} />
+            {syncBusy ? 'Saving...' : 'Save sync code'}
+          </button>
+          {syncStatus && <small>{syncStatus}</small>}
         </div>
       </div>
       <FormError error={error} />

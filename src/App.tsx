@@ -112,12 +112,14 @@ function App() {
     saveInProgress.current = true
     setBusy(true)
     try {
-      if (session) await saveVault(validated, session)
+      const result = session ? await saveVault(validated, session) : null
       if (started !== epoch.current) return
       setPlan(validated)
       setToast(
         session
-          ? 'Changes saved to your encrypted vault'
+          ? result?.synced
+            ? 'Changes saved and synced to your other devices'
+            : 'Changes saved to your encrypted vault'
           : 'Sample updated. Changes are not saved.',
       )
     } finally {
@@ -431,9 +433,12 @@ function App() {
             </p>
             <h3>Your vault, your responsibility</h3>
             <p>
-              There is no server account, cloud sync, or password reset. A username identifies a
-              vault on this browser only. Clearing browser storage without a backup loses your data.
-              Download encrypted backups regularly.
+              There is no server account or password reset. A username identifies a vault on this
+              browser, or, if you set up a sync code under Export &amp; backup, the same vault
+              kept in step across your devices. The server storing a synced vault only ever holds
+              your already-encrypted data — never your password or a decrypted plan. Clearing
+              browser storage (and any synced copy) without a backup loses your data. Download
+              encrypted backups regularly.
             </p>
             <h3>While you're signed in</h3>
             <p>
