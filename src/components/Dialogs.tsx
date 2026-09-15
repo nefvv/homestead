@@ -29,10 +29,11 @@ import {
   setSyncToken,
   type Session,
 } from '../lib/vault'
+import { useI18n } from '../lib/i18n'
 import { FormError, Modal } from './ui'
 
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+const genericError = (t: ReturnType<typeof useI18n>['t']) => (error: unknown) =>
+  error instanceof Error ? error.message : t.common.somethingWrong
 
 export function BalanceDialog({
   entry,
@@ -47,14 +48,16 @@ export function BalanceDialog({
   onClose: () => void
   busy: boolean
 }) {
+  const { t } = useI18n()
+  const message = genericError(t)
   const [date, setDate] = useState(entry?.date ?? today())
   const [balance, setBalance] = useState(entry ? String(entry.balance) : '')
   const [note, setNote] = useState(entry?.note ?? '')
   const [error, setError] = useState('')
   return (
     <Modal
-      title={entry ? 'Edit balance' : 'A little closer to home.'}
-      subtitle={entry ? 'Update a balance from your history.' : 'Add your total savings balance.'}
+      title={entry ? t.balanceDialog.titleEdit : t.balanceDialog.titleAdd}
+      subtitle={entry ? t.balanceDialog.subtitleEdit : t.balanceDialog.subtitleAdd}
       onClose={onClose}
       busy={busy}
     >
@@ -65,9 +68,7 @@ export function BalanceDialog({
           setError('')
           try {
             if (plan.entries.some((item) => item.date === date && item.id !== entry?.id))
-              throw new Error(
-                'A balance already exists for this date. Edit that entry or choose another date.',
-              )
+              throw new Error(t.balanceDialog.errorDuplicateDate)
             const updated = {
               id: entry?.id ?? crypto.randomUUID(),
               date,
@@ -90,7 +91,7 @@ export function BalanceDialog({
         }}
       >
         <label>
-          Total savings
+          {t.balanceDialog.totalSavings}
           <div className="input-unit large-input">
             <input
               autoFocus
@@ -107,7 +108,7 @@ export function BalanceDialog({
           </div>
         </label>
         <label>
-          Date
+          {t.balanceDialog.date}
           <input
             required
             type="date"
@@ -117,10 +118,10 @@ export function BalanceDialog({
           />
         </label>
         <label>
-          Note <span className="optional">Optional</span>
+          {t.balanceDialog.note} <span className="optional">{t.common.optional}</span>
           <input
             maxLength={250}
-            placeholder="A payday, a bonus, a milestone..."
+            placeholder={t.balanceDialog.notePlaceholder}
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
@@ -128,10 +129,14 @@ export function BalanceDialog({
         <FormError error={error} />
         <div className="modal-actions">
           <button type="button" className="button secondary" disabled={busy} onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button className="button primary" disabled={busy}>
-            {busy ? 'Saving...' : entry ? 'Save changes' : 'Add balance'}
+            {busy
+              ? t.balanceDialog.submitBusy
+              : entry
+                ? t.balanceDialog.submitEdit
+                : t.balanceDialog.submitAdd}
           </button>
         </div>
       </form>
@@ -150,15 +155,12 @@ export function GoalDialog({
   onClose: () => void
   busy: boolean
 }) {
+  const { t, intlLocale } = useI18n()
+  const message = genericError(t)
   const [goal, setGoal] = useState(plan.goal)
   const [error, setError] = useState('')
   return (
-    <Modal
-      title="Make it your goal."
-      subtitle="A place to call your own, at your own pace."
-      onClose={onClose}
-      busy={busy}
-    >
+    <Modal title={t.goalDialog.title} subtitle={t.goalDialog.subtitle} onClose={onClose} busy={busy}>
       <form
         className="stack-form"
         onSubmit={async (event) => {
@@ -175,7 +177,7 @@ export function GoalDialog({
         }}
       >
         <label>
-          Goal name
+          {t.goalDialog.goalName}
           <input
             autoFocus
             required
@@ -186,7 +188,7 @@ export function GoalDialog({
         </label>
         <div className="form-columns">
           <label>
-            Purchase price
+            {t.goalDialog.purchasePrice}
             <input
               required
               type="number"
@@ -198,29 +200,27 @@ export function GoalDialog({
             />
           </label>
           <label>
-            Currency
+            {t.goalDialog.currency}
             <select
               value={goal.currency}
               onChange={(event) =>
                 setGoal({ ...goal, currency: event.target.value as Plan['goal']['currency'] })
               }
             >
-              <option value="EUR">EUR - Euro</option>
-              <option value="USD">USD - US Dollar</option>
-              <option value="GBP">GBP - British Pound</option>
+              <option value="EUR">{t.goalDialog.currencyEur}</option>
+              <option value="USD">{t.goalDialog.currencyUsd}</option>
+              <option value="GBP">{t.goalDialog.currencyGbp}</option>
             </select>
           </label>
         </div>
         {goal.currency !== plan.goal.currency && (
-          <p className="form-warning">
-            Changing currency relabels existing amounts. It does not convert them.
-          </p>
+          <p className="form-warning">{t.goalDialog.currencyChangeWarning}</p>
         )}
         <label className="deposit-label">
-          Required cash deposit
+          {t.goalDialog.requiredDeposit}
           <div className="input-unit">
             <input
-              aria-label="Required cash deposit percentage"
+              aria-label={t.goalDialog.depositPercentageAria}
               required
               type="number"
               min="1"
@@ -234,7 +234,7 @@ export function GoalDialog({
         </label>
         <input
           className="deposit-slider"
-          aria-label="Deposit percentage slider"
+          aria-label={t.goalDialog.depositSliderAria}
           type="range"
           min="1"
           max="100"
@@ -243,23 +243,25 @@ export function GoalDialog({
         />
         <div className="goal-breakdown">
           <div>
-            <span>Your cash deposit</span>
-            <strong>{formatMoney((goal.price * goal.depositPercent) / 100, goal.currency)}</strong>
+            <span>{t.goalDialog.yourCashDeposit}</span>
+            <strong>
+              {formatMoney((goal.price * goal.depositPercent) / 100, goal.currency, false, intlLocale)}
+            </strong>
           </div>
           <div>
-            <span>Amount to borrow</span>
+            <span>{t.goalDialog.amountToBorrow}</span>
             <strong>
-              {formatMoney(goal.price * (1 - goal.depositPercent / 100), goal.currency)}
+              {formatMoney(goal.price * (1 - goal.depositPercent / 100), goal.currency, false, intlLocale)}
             </strong>
           </div>
         </div>
         <FormError error={error} />
         <div className="modal-actions">
           <button type="button" className="button secondary" disabled={busy} onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button className="button primary" disabled={busy}>
-            {busy ? 'Saving...' : 'Save goal'}
+            {busy ? t.goalDialog.submitBusy : t.goalDialog.submit}
           </button>
         </div>
       </form>
@@ -276,6 +278,8 @@ export function AuthForm({
   onCancel: () => void
   initialUsername?: string
 }) {
+  const { t } = useI18n()
+  const message = genericError(t)
   const [mode, setMode] = useState<'login' | 'create' | 'restore'>(
     initialUsername ? 'login' : 'create',
   )
@@ -292,17 +296,17 @@ export function AuthForm({
       </span>
       <h2>
         {mode === 'create'
-          ? 'A home for your plans.'
+          ? t.auth.titleCreate
           : mode === 'restore'
-            ? 'Bring your savings back.'
-            : 'Welcome home.'}
+            ? t.auth.titleRestore
+            : t.auth.titleLogin}
       </h2>
       <p>
         {mode === 'create'
-          ? 'Create your private savings vault.'
+          ? t.auth.subtitleCreate
           : mode === 'restore'
-            ? 'Restore an encrypted backup on this browser.'
-            : 'Unlock your private savings vault.'}
+            ? t.auth.subtitleRestore
+            : t.auth.subtitleLogin}
       </p>
       <div className="auth-tabs">
         {(['login', 'create', 'restore'] as const).map((value) => (
@@ -317,11 +321,7 @@ export function AuthForm({
               setError('')
             }}
           >
-            {value === 'login'
-              ? 'Sign in'
-              : value === 'create'
-                ? 'Create account'
-                : 'Restore backup'}
+            {value === 'login' ? t.auth.tabLogin : value === 'create' ? t.auth.tabCreate : t.auth.tabRestore}
           </button>
         ))}
       </div>
@@ -335,23 +335,16 @@ export function AuthForm({
             let result: { plan: Plan; session: Session }
             if (mode === 'login') {
               const vault = await resolveVault(username)
-              if (!vault)
-                throw new Error(
-                  'No vault found for that username. Create an account or restore a backup.',
-                )
+              if (!vault) throw new Error(t.auth.errorNoVault)
               result = await decryptVault(username, password, vault)
             } else {
-              if (await resolveVault(username))
-                throw new Error(
-                  'This username already has a vault. Sign in or use another username.',
-                )
+              if (await resolveVault(username)) throw new Error(t.auth.errorVaultExists)
               if (mode === 'create') {
-                if (password !== confirmation) throw new Error('The passwords do not match.')
+                if (password !== confirmation) throw new Error(t.auth.errorPasswordMismatch)
                 result = { plan: emptyPlan(), session: await createSession(username, password) }
               } else {
-                if (!backup) throw new Error('Choose an encrypted backup file.')
-                if (backup.size > 4_000_000)
-                  throw new Error('The backup must be smaller than 4 MB.')
+                if (!backup) throw new Error(t.auth.errorChooseBackup)
+                if (backup.size > 4_000_000) throw new Error(t.auth.errorBackupTooLarge)
                 result = await decryptVault(username, password, JSON.parse(await backup.text()))
               }
               await saveVault(result.plan, result.session)
@@ -366,13 +359,13 @@ export function AuthForm({
         }}
       >
         <label>
-          Username
+          {t.auth.username}
           <input
             autoFocus
             required
             autoComplete="username"
             pattern="[A-Za-z0-9_-]{3,32}"
-            title="3-32 letters, numbers, underscores, or hyphens"
+            title={t.auth.usernameHint}
             minLength={3}
             maxLength={32}
             value={username}
@@ -380,7 +373,7 @@ export function AuthForm({
           />
         </label>
         <label>
-          {mode === 'restore' ? 'Backup password' : 'Password'}
+          {mode === 'restore' ? t.auth.backupPassword : t.auth.password}
           <input
             type="password"
             required
@@ -393,7 +386,7 @@ export function AuthForm({
         </label>
         {mode === 'create' && (
           <label>
-            Confirm password
+            {t.auth.confirmPassword}
             <input
               required
               type="password"
@@ -407,7 +400,7 @@ export function AuthForm({
         )}
         {mode === 'restore' && (
           <label>
-            Encrypted backup
+            {t.auth.encryptedBackup}
             <input
               type="file"
               accept=".json,application/json"
@@ -420,23 +413,20 @@ export function AuthForm({
         <button className="button primary auth-submit" disabled={busy}>
           <KeyRound size={16} />
           {busy
-            ? 'Securing your vault...'
+            ? t.auth.submitBusy
             : mode === 'login'
-              ? 'Unlock vault'
+              ? t.auth.submitLogin
               : mode === 'restore'
-                ? 'Restore vault'
-                : 'Create private vault'}
+                ? t.auth.submitRestore
+                : t.auth.submitCreate}
         </button>
       </form>
       <div className="privacy-note">
         <ShieldCheck size={17} />
-        <p>
-          Encrypted on this browser. No cloud sync. Passwords cannot be reset; keep your password
-          and encrypted backups safe.
-        </p>
+        <p>{t.auth.privacyNote}</p>
       </div>
       <button className="auth-cancel" disabled={busy} onClick={onCancel}>
-        Continue with sample data
+        {t.auth.continueSample}
         <ArrowRight size={13} />
       </button>
     </div>
@@ -463,6 +453,8 @@ export function ExportDialog({
   session: Session | null
   onClose: () => void
 }) {
+  const { t } = useI18n()
+  const message = genericError(t)
   const [readable, setReadable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -491,16 +483,12 @@ export function ExportDialog({
     try {
       setSyncToken(syncCode)
       if (!syncCode.trim()) {
-        setSyncStatus('Cloud sync turned off on this device.')
+        setSyncStatus(t.exportDialog.syncOff)
       } else if (session) {
         const { synced } = await saveVault(plan, session)
-        setSyncStatus(
-          synced
-            ? 'Synced. Enter this same code on your other devices to keep them in step.'
-            : 'Saved the code, but could not reach the sync server just now. It will retry on your next change.',
-        )
+        setSyncStatus(synced ? t.exportDialog.syncSuccess : t.exportDialog.syncSavedNoReach)
       } else {
-        setSyncStatus('Saved. Sign in to a private vault to start syncing.')
+        setSyncStatus(t.exportDialog.syncNeedsVault)
       }
     } catch (problem) {
       setError(message(problem))
@@ -509,42 +497,37 @@ export function ExportDialog({
     }
   }
   return (
-    <Modal
-      title="Your progress, to keep."
-      subtitle="Export your goal, balance history, and mortgage assumptions."
-      onClose={onClose}
-      busy={busy}
-    >
+    <Modal title={t.exportDialog.title} subtitle={t.exportDialog.subtitle} onClose={onClose} busy={busy}>
       <div className="export-options">
         <div>
           <span className="export-icon">
             <LockKeyhole size={22} />
           </span>
-          <h3>Encrypted backup</h3>
-          <p>Protected with your vault password. Restore it on another browser.</p>
+          <h3>{t.exportDialog.encryptedTitle}</h3>
+          <p>{t.exportDialog.encryptedBody}</p>
           <button
             className="button primary"
             disabled={!session || busy}
             onClick={() => void exportFile(true)}
           >
             <Download size={16} />
-            Download encrypted backup
+            {t.exportDialog.downloadEncrypted}
           </button>
-          {!session && <small>Available after creating a private vault.</small>}
+          {!session && <small>{t.exportDialog.encryptedUnavailable}</small>}
         </div>
         <div>
           <span className="export-icon neutral">
             <FileJson size={22} />
           </span>
-          <h3>Readable JSON</h3>
-          <p>A portable file containing all of your financial data.</p>
+          <h3>{t.exportDialog.jsonTitle}</h3>
+          <p>{t.exportDialog.jsonBody}</p>
           <label className="checkbox-label">
             <input
               type="checkbox"
               checked={readable}
               onChange={(event) => setReadable(event.target.checked)}
             />
-            I understand this file is not password-protected.
+            {t.exportDialog.jsonConsent}
           </label>
           <button
             className="button secondary"
@@ -552,25 +535,21 @@ export function ExportDialog({
             onClick={() => void exportFile(false)}
           >
             <Download size={16} />
-            Download JSON
+            {t.exportDialog.downloadJson}
           </button>
         </div>
         <div>
           <span className="export-icon neutral">
             <RefreshCw size={22} />
           </span>
-          <h3>Sync across your devices</h3>
-          <p>
-            Paste the same sync code here and on your other devices to keep one private vault up
-            to date on all of them. Your password never leaves this device — only your already
-            encrypted vault (the same bytes as the encrypted backup above) is stored for sync.
-          </p>
+          <h3>{t.exportDialog.syncTitle}</h3>
+          <p>{t.exportDialog.syncBody}</p>
           <div className="stack-form" style={{ marginBottom: 14 }}>
             <label>
-              Sync code
+              {t.exportDialog.syncCodeLabel}
               <input
                 type="text"
-                placeholder="Paste a sync code, or leave blank to turn sync off"
+                placeholder={t.exportDialog.syncCodePlaceholder}
                 value={syncCode}
                 onChange={(event) => setSyncCode(event.target.value)}
               />
@@ -582,7 +561,7 @@ export function ExportDialog({
             onClick={() => void saveSync()}
           >
             <RefreshCw size={16} />
-            {syncBusy ? 'Saving...' : 'Save sync code'}
+            {syncBusy ? t.exportDialog.syncSaving : t.exportDialog.syncSave}
           </button>
           {syncStatus && <small>{syncStatus}</small>}
         </div>
@@ -605,24 +584,21 @@ export function ImportDialog({
   onClose: () => void
   busy: boolean
 }) {
+  const { t, intlLocale } = useI18n()
+  const message = genericError(t)
   const [candidate, setCandidate] = useState<Plan | null>(null)
   const [error, setError] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [filename, setFilename] = useState('')
   return (
-    <Modal
-      title="Bring your progress along."
-      subtitle="Import a Homestead JSON data export."
-      onClose={onClose}
-      busy={busy}
-    >
+    <Modal title={t.importDialog.title} subtitle={t.importDialog.subtitle} onClose={onClose} busy={busy}>
       <div className="stack-form">
         <label className="file-drop">
           <Upload size={26} />
-          <strong>{filename || 'Choose a JSON file'}</strong>
-          <span>Maximum file size: 2 MB</span>
+          <strong>{filename || t.importDialog.chooseFile}</strong>
+          <span>{t.importDialog.maxFileSize}</span>
           <input
-            aria-label="Choose JSON data file"
+            aria-label={t.importDialog.chooseFileAria}
             type="file"
             accept=".json,application/json"
             onChange={async (event) => {
@@ -633,13 +609,11 @@ export function ImportDialog({
               if (!file) return
               setFilename(file.name)
               try {
-                if (file.size > 2_000_000) throw new Error('Choose a file smaller than 2 MB.')
+                if (file.size > 2_000_000) throw new Error(t.importDialog.errorTooLarge)
                 const text = await file.text()
                 const parsed: unknown = JSON.parse(text)
                 if (parsed && typeof parsed === 'object' && 'ciphertext' in parsed)
-                  throw new Error(
-                    'This is an encrypted backup. Lock the vault and choose Restore backup, using a new username to preserve your existing vault.',
-                  )
+                  throw new Error(t.importDialog.errorEncryptedFile)
                 setCandidate(parseImport(text))
               } catch (problem) {
                 setError(message(problem))
@@ -651,8 +625,11 @@ export function ImportDialog({
           <>
             <div className="import-preview">
               <h3>{candidate.goal.name}</h3>
-              <span>{candidate.entries.length} balances</span>
-              <strong>{formatMoney(candidate.goal.price, candidate.goal.currency)} goal</strong>
+              <span>{t.importDialog.balancesCount(candidate.entries.length)}</span>
+              <strong>
+                {formatMoney(candidate.goal.price, candidate.goal.currency, false, intlLocale)}{' '}
+                {t.importDialog.goalSuffix}
+              </strong>
             </div>
             <label className="checkbox-label">
               <input
@@ -660,20 +637,15 @@ export function ImportDialog({
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
-              Replace my current goal and all {plan.entries.length} balance entries.
+              {t.importDialog.replaceConfirm(plan.entries.length)}
             </label>
-            {!session && (
-              <p className="form-warning">
-                Sample mode does not save your data. Create a private vault before importing
-                sensitive information.
-              </p>
-            )}
+            {!session && <p className="form-warning">{t.importDialog.sampleWarning}</p>}
           </>
         )}
         <FormError error={error} />
         <div className="modal-actions">
           <button className="button secondary" disabled={busy} onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button
             className="button primary"
@@ -690,7 +662,7 @@ export function ImportDialog({
             }}
           >
             <Upload size={16} />
-            {busy ? 'Importing...' : 'Replace and import'}
+            {busy ? t.importDialog.submitBusy : t.importDialog.submit}
           </button>
         </div>
       </div>
@@ -711,6 +683,8 @@ export function ConfirmDialog({
   onClose: () => void
   busy: boolean
 }) {
+  const { t } = useI18n()
+  const message = genericError(t)
   const [error, setError] = useState('')
   return (
     <Modal title={title} onClose={onClose} busy={busy}>
@@ -718,7 +692,7 @@ export function ConfirmDialog({
       <FormError error={error} />
       <div className="modal-actions">
         <button className="button secondary" disabled={busy} onClick={onClose}>
-          Cancel
+          {t.common.cancel}
         </button>
         <button
           className="button danger"
@@ -732,7 +706,7 @@ export function ConfirmDialog({
             }
           }}
         >
-          {busy ? 'Deleting...' : 'Delete balance'}
+          {busy ? t.confirmDialog.submitBusy : t.confirmDialog.submit}
         </button>
       </div>
     </Modal>

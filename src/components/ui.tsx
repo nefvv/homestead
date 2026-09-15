@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { useI18n } from '../lib/i18n'
 
 export function Modal({
   title,
@@ -14,6 +15,7 @@ export function Modal({
   busy?: boolean
   children: ReactNode
 }) {
+  const { t } = useI18n()
   const reference = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = reference.current!
@@ -38,8 +40,8 @@ export function Modal({
         <button
           type="button"
           className="icon-button"
-          aria-label="Close dialog"
-          title="Close dialog"
+          aria-label={t.common.close}
+          title={t.common.close}
           disabled={busy}
           onClick={onClose}
         >

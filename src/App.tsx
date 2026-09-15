@@ -26,8 +26,10 @@ import {
 } from './components/Dialogs'
 import { History, Mortgage, Overview, ProjectionNote } from './components/Views'
 import { Modal } from './components/ui'
+import { PreferencesBar } from './components/Preferences'
 import { demoPlan, formatMoney, planSchema, type Entry, type Plan } from './lib/finance'
 import { saveVault, type Session } from './lib/vault'
+import { useI18n } from './lib/i18n'
 import './App.css'
 
 type View = 'overview' | 'history' | 'mortgage'
@@ -41,7 +43,19 @@ function rememberedUsername() {
   }
 }
 
+function twoLines(text: string) {
+  const [first, second] = text.split('\n')
+  return (
+    <>
+      {first}
+      <br />
+      {second}
+    </>
+  )
+}
+
 function App() {
+  const { t, intlLocale } = useI18n()
   const [plan, setPlan] = useState<Plan>(demoPlan)
   const [session, setSession] = useState<Session | null>(null)
   const [locked, setLocked] = useState(() => !!rememberedUsername())
@@ -101,12 +115,14 @@ function App() {
 
   useEffect(() => {
     document.title = locked
-      ? 'Homestead | Private savings'
-      : `Homestead | ${view === 'overview' ? 'Overview' : view === 'history' ? 'Savings history' : 'Mortgage planner'}`
-  }, [view, locked])
+      ? t.app.titleLocked
+      : t.app.titleView(
+          view === 'overview' ? t.nav.overview : view === 'history' ? t.nav.history : t.nav.mortgage,
+        )
+  }, [view, locked, t])
 
   const commit = async (next: Plan) => {
-    if (saveInProgress.current) throw new Error('A save is already in progress. Please try again.')
+    if (saveInProgress.current) throw new Error(t.app.saveInProgress)
     const validated = planSchema.parse(next)
     const started = epoch.current
     saveInProgress.current = true
@@ -118,9 +134,9 @@ function App() {
       setToast(
         session
           ? result?.synced
-            ? 'Changes saved and synced to your other devices'
-            : 'Changes saved to your encrypted vault'
-          : 'Sample updated. Changes are not saved.',
+            ? t.app.toastSyncedSaved
+            : t.app.toastSaved
+          : t.app.toastSampleUpdated,
       )
     } finally {
       saveInProgress.current = false
@@ -153,7 +169,7 @@ function App() {
     setLocked(false)
     setDialog(null)
     setView('overview')
-    setToast('Your private vault is unlocked')
+    setToast(t.app.toastUnlocked)
   }
   const demo = () => {
     epoch.current += 1
@@ -163,14 +179,15 @@ function App() {
     setDialog(null)
   }
   const navigation = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'history', label: 'Savings history', icon: ChartNoAxesCombined },
-    { id: 'mortgage', label: 'Mortgage planner', icon: House },
+    { id: 'overview', label: t.nav.overview, icon: LayoutDashboard },
+    { id: 'history', label: t.nav.history, icon: ChartNoAxesCombined },
+    { id: 'mortgage', label: t.nav.mortgage, icon: House },
   ] as const
 
   if (locked)
     return (
       <div className="locked-page">
+        <PreferencesBar />
         <div className="locked-brand">
           <span className="brand-symbol">
             <House size={22} strokeWidth={1.7} />
@@ -180,7 +197,7 @@ function App() {
         <AuthForm initialUsername={rememberedUsername()} onUnlock={unlock} onCancel={demo} />
         <span className="locked-footer">
           <ShieldCheck size={15} />
-          Your numbers stay yours.
+          {t.app.yourNumbersStayYours}.
         </span>
       </div>
     )
@@ -188,16 +205,16 @@ function App() {
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
-        Skip to content
+        {t.app.skipToContent}
       </a>
       {menuOpen && (
         <button
           className="sidebar-backdrop"
-          aria-label="Close navigation"
+          aria-label={t.nav.closeNavigation}
           onClick={() => setMenuOpen(false)}
         />
       )}
-      <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
+      <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`} aria-label={t.nav.mainNavigation}>
         <a
           className="brand"
           href="#"
@@ -216,12 +233,12 @@ function App() {
             <House size={16} />
           </span>
           <span>
-            <strong>My personal space</strong>
-            <small>One step closer</small>
+            <strong>{t.app.workspaceName}</strong>
+            <small>{t.app.workspaceSubtitle}</small>
           </span>
           <ChevronDown size={15} />
         </button>
-        <span className="nav-eyebrow">YOUR FINANCES</span>
+        <span className="nav-eyebrow">{t.app.financesEyebrow}</span>
         <nav>
           {navigation.map((item) => (
             <button
@@ -239,26 +256,19 @@ function App() {
         <div className="nav-divider" />
         <button className="nav-item" onClick={() => open('goal')}>
           <Settings2 size={18} strokeWidth={1.7} />
-          Goal settings
+          {t.nav.goalSettings}
         </button>
         <button className="nav-item" onClick={() => open('export')}>
           <ArrowDownToLine size={18} strokeWidth={1.7} />
-          Export & backup
+          {t.nav.exportBackup}
         </button>
         <div className="sidebar-bottom">
           <div className="sidebar-message">
             <span className="message-icon">
               <Sparkles size={19} strokeWidth={1.5} />
             </span>
-            <h3>
-              Small steps.
-              <br />A place of your own.
-            </h3>
-            <p>
-              Every bit you save brings
-              <br />
-              your next chapter closer.
-            </p>
+            <h3>{twoLines(t.app.sidebarMessageTitle)}</h3>
+            <p>{twoLines(t.app.sidebarMessageBody)}</p>
             <div className="message-line">
               <span />
               <span />
@@ -269,20 +279,20 @@ function App() {
           </div>
           <button className="nav-item privacy-nav" onClick={() => open('privacy')}>
             <CircleHelp size={18} strokeWidth={1.7} />
-            Privacy & information
+            {t.nav.privacyInfo}
           </button>
           <div className="profile">
             <span className="avatar">
               {session ? session.username.slice(0, 2).toUpperCase() : 'JD'}
             </span>
             <div>
-              <strong>{session?.username ?? 'Jamie Davis'}</strong>
-              <span>{sample ? 'Sample account' : 'Private account'}</span>
+              <strong>{session?.username ?? t.app.sampleName}</strong>
+              <span>{sample ? t.app.sampleAccount : t.app.privateAccount}</span>
             </div>
             <button
               className="icon-button"
-              title={sample ? 'Sign in to your vault' : 'Lock your vault'}
-              aria-label={sample ? 'Sign in to your vault' : 'Lock your vault'}
+              title={sample ? t.app.signInToVault : t.app.lockVault}
+              aria-label={sample ? t.app.signInToVault : t.app.lockVault}
               disabled={busy}
               onClick={() => (sample ? open('auth') : lock())}
             >
@@ -296,30 +306,33 @@ function App() {
           <div className="breadcrumb">
             <button
               className="icon-button mobile-menu"
-              aria-label="Open navigation"
-              title="Open navigation"
+              aria-label={t.nav.openNavigation}
+              title={t.nav.openNavigation}
               onClick={() => setMenuOpen(true)}
             >
               <Menu size={20} />
             </button>
             <House size={15} />
-            <span>Personal space</span>
+            <span>{t.app.personalSpace}</span>
             <span className="breadcrumb-slash">/</span>
             <strong>{navigation.find((item) => item.id === view)?.label}</strong>
           </div>
-          <button className="privacy-status" onClick={() => open(sample ? 'auth' : 'privacy')}>
-            <ShieldCheck size={14} />
-            {sample ? 'Your numbers stay yours' : 'Encrypted & private'}
-          </button>
+          <div className="topbar-actions">
+            <button className="privacy-status" onClick={() => open(sample ? 'auth' : 'privacy')}>
+              <ShieldCheck size={14} />
+              {sample ? t.app.yourNumbersStayYours : t.app.encryptedAndPrivate}
+            </button>
+            <PreferencesBar fixed={false} />
+          </div>
         </header>
         {sample && (
           <div className="demo-banner">
             <span>
-              <span className="sample-badge">SAMPLE</span>
-              <span>A little inspiration for your own savings journey.</span>
+              <span className="sample-badge">{t.app.sampleBadge}</span>
+              <span>{t.app.demoBannerText}</span>
             </span>
             <button onClick={() => open('auth')}>
-              Create your private space
+              {t.app.createPrivateSpace}
               <ArrowRight size={14} />
             </button>
           </div>
@@ -327,20 +340,20 @@ function App() {
         <main id="main-content" className="main-content">
           <div className="page-heading">
             <div>
-              <div className="page-eyebrow">YOUR NEXT CHAPTER</div>
+              <div className="page-eyebrow">{t.pageHeading.eyebrow}</div>
               <h1>
                 {view === 'overview'
-                  ? 'Closer to your own front door.'
+                  ? t.pageHeading.overviewTitle
                   : view === 'history'
-                    ? 'Every step, accounted for.'
-                    : 'Plan beyond the deposit.'}
+                    ? t.pageHeading.historyTitle
+                    : t.pageHeading.mortgageTitle}
               </h1>
               <p>
                 {view === 'overview'
-                  ? 'A little today. A place of your own tomorrow.'
+                  ? t.pageHeading.overviewSubtitle
                   : view === 'history'
-                    ? 'Your savings journey, from the very first balance.'
-                    : 'See what your future mortgage could look like.'}
+                    ? t.pageHeading.historySubtitle
+                    : t.pageHeading.mortgageSubtitle}
               </p>
             </div>
             <button
@@ -349,7 +362,7 @@ function App() {
               onClick={() => open('balance')}
             >
               <Plus size={17} />
-              Add balance
+              {t.app.addBalance}
             </button>
           </div>
           {view === 'overview' && (
@@ -400,7 +413,7 @@ function App() {
       )}
       {dialog === 'delete' && selectedEntry && (
         <ConfirmDialog
-          title="Delete this balance?"
+          title={t.app.deleteBalanceTitle}
           onClose={close}
           busy={busy}
           onConfirm={() =>
@@ -411,51 +424,33 @@ function App() {
           }
         >
           <p>
-            The {formatMoney(selectedEntry.balance, plan.goal.currency)} balance from{' '}
-            {selectedEntry.date} will be removed. Your projections will be recalculated.
+            {t.app.deleteBalanceBody(
+              formatMoney(selectedEntry.balance, plan.goal.currency, false, intlLocale),
+              selectedEntry.date,
+            )}
           </p>
         </ConfirmDialog>
       )}
       {dialog === 'auth' && (
-        <Modal title="Your private space" onClose={close}>
+        <Modal title={t.app.yourPrivateSpace} onClose={close}>
           <AuthForm initialUsername={rememberedUsername()} onUnlock={unlock} onCancel={close} />
         </Modal>
       )}
       {dialog === 'privacy' && (
-        <Modal title="Your numbers stay yours." onClose={close}>
+        <Modal title={t.privacy.title} onClose={close}>
           <div className="privacy-details">
             <ShieldCheck size={32} />
-            <h3>Private by design. Local by default.</h3>
-            <p>
-              Your goal and balance history are encrypted with AES-256-GCM before being stored on
-              this browser. Your password derives the encryption key using PBKDF2-SHA-256 with
-              600,000 iterations. The password and decrypted plan are not saved.
-            </p>
-            <h3>Your vault, your responsibility</h3>
-            <p>
-              There is no server account or password reset. A username identifies a vault on this
-              browser, or, if you set up a sync code under Export &amp; backup, the same vault
-              kept in step across your devices. The server storing a synced vault only ever holds
-              your already-encrypted data — never your password or a decrypted plan. Clearing
-              browser storage (and any synced copy) without a backup loses your data. Download
-              encrypted backups regularly.
-            </p>
-            <h3>While you're signed in</h3>
-            <p>
-              Your data is visible on this device until you lock the vault. It locks automatically
-              after 10 minutes of inactivity. This does not protect against malware, compromised
-              browser extensions, or someone using an unlocked session.
-            </p>
-            <h3>Projections, not promises</h3>
-            <p>
-              The deposit is your cash contribution, not the amount borrowed. Forecasts use net
-              savings across your latest six months of recorded history, requiring at least three
-              entries spanning 60 days. They do not account for inflation, returns, or fees.
-              Mortgage results assume a fixed rate and are not financial advice.
-            </p>
+            <h3>{t.privacy.designTitle}</h3>
+            <p>{t.privacy.designBody}</p>
+            <h3>{t.privacy.vaultTitle}</h3>
+            <p>{t.privacy.vaultBody}</p>
+            <h3>{t.privacy.sessionTitle}</h3>
+            <p>{t.privacy.sessionBody}</p>
+            <h3>{t.privacy.projectionsTitle}</h3>
+            <p>{t.privacy.projectionsBody}</p>
             <button className="button secondary" onClick={() => setDialog('export')}>
               <ArrowDownToLine size={16} />
-              Export & backup
+              {t.nav.exportBackup}
             </button>
           </div>
         </Modal>
@@ -466,8 +461,8 @@ function App() {
           <span>{toast}</span>
           <button
             className="icon-button"
-            aria-label="Dismiss notification"
-            title="Dismiss notification"
+            aria-label={t.app.dismissNotification}
+            title={t.app.dismissNotification}
             onClick={() => setToast('')}
           >
             <X size={15} />

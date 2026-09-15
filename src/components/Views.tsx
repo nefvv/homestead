@@ -40,6 +40,7 @@ import {
   type Entry,
   type Plan,
 } from '../lib/finance'
+import { useI18n } from '../lib/i18n'
 import { FormError, Progress } from './ui'
 
 type ViewProps = {
@@ -60,16 +61,17 @@ function BalanceRows({
   onEdit: (entry: Entry) => void
   onDelete?: (entry: Entry) => void
 }) {
+  const { t, dateLocale, intlLocale } = useI18n()
   return (
     <div className="table-scroll">
       <table className="balance-table">
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Note</th>
-            <th className="numeric">Total balance</th>
+            <th>{t.views.date}</th>
+            <th>{t.views.note}</th>
+            <th className="numeric">{t.views.totalBalance}</th>
             <th>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t.views.actions}</span>
             </th>
           </tr>
         </thead>
@@ -81,17 +83,19 @@ function BalanceRows({
                   <span className="transaction-icon">
                     <ArrowDownLeft size={16} />
                   </span>
-                  {format(parseISO(entry.date), 'dd MMM yyyy')}
+                  {format(parseISO(entry.date), 'dd MMM yyyy', { locale: dateLocale })}
                 </span>
               </td>
-              <td className="note-cell">{entry.note || 'Balance update'}</td>
-              <td className="numeric balance-value">{formatMoney(entry.balance, currency)}</td>
+              <td className="note-cell">{entry.note || t.views.balanceUpdate}</td>
+              <td className="numeric balance-value">
+                {formatMoney(entry.balance, currency, false, intlLocale)}
+              </td>
               <td>
                 <div className="row-actions">
                   <button
                     className="icon-button"
-                    title={`Edit balance from ${entry.date}`}
-                    aria-label={`Edit balance from ${entry.date}`}
+                    title={t.views.editBalanceFrom(entry.date)}
+                    aria-label={t.views.editBalanceFrom(entry.date)}
                     onClick={() => onEdit(entry)}
                   >
                     <Pencil size={15} />
@@ -99,8 +103,8 @@ function BalanceRows({
                   {onDelete && (
                     <button
                       className="icon-button danger-icon"
-                      title={`Delete balance from ${entry.date}`}
-                      aria-label={`Delete balance from ${entry.date}`}
+                      title={t.views.deleteBalanceFrom(entry.date)}
+                      aria-label={t.views.deleteBalanceFrom(entry.date)}
                       onClick={() => onDelete(entry)}
                     >
                       <Trash2 size={15} />
@@ -117,6 +121,7 @@ function BalanceRows({
 }
 
 function SavingsChart({ plan }: { plan: Plan }) {
+  const { t, dateLocale, intlLocale } = useI18n()
   const [range, setRange] = useState<'6M' | '1Y' | 'All'>('1Y')
   const [projection, setProjection] = useState(false)
   const summary = savingsSummary(plan)
@@ -147,10 +152,10 @@ function SavingsChart({ plan }: { plan: Plan }) {
     <section className="savings-section" aria-labelledby="savings-heading">
       <div className="section-heading">
         <div>
-          <h2 id="savings-heading">Savings over time</h2>
-          <p>Your balance, one step at a time.</p>
+          <h2 id="savings-heading">{t.views.savingsOverTime}</h2>
+          <p>{t.views.savingsOverTimeSubtitle}</p>
         </div>
-        <div className="segmented" aria-label="Chart time range">
+        <div className="segmented" aria-label={t.views.chartTimeRange}>
           {(['6M', '1Y', 'All'] as const).map((value) => (
             <button
               key={value}
@@ -166,7 +171,7 @@ function SavingsChart({ plan }: { plan: Plan }) {
       <div className="chart-legend">
         <span>
           <i className="legend-dot green" />
-          Savings balance
+          {t.views.savingsBalance}
         </span>
         <label className="switch-label">
           <input
@@ -176,60 +181,75 @@ function SavingsChart({ plan }: { plan: Plan }) {
             onChange={(event) => setProjection(event.target.checked)}
           />
           <span className="switch" />
-          Projection
+          {t.views.projection}
         </label>
       </div>
       {data.length ? (
         <div
           className="savings-chart"
           role="img"
-          aria-label={`Savings history: latest balance ${formatMoney(summary.balance, plan.goal.currency)}. ${projection && canProject ? `Projected deposit date ${format(summary.depositDate!, 'MMMM yyyy')}.` : ''}`}
+          aria-label={t.views.savingsHistoryAria(
+            formatMoney(summary.balance, plan.goal.currency, false, intlLocale),
+            projection && canProject
+              ? t.views.projectedDepositAria(format(summary.depositDate!, 'MMMM yyyy', { locale: dateLocale }))
+              : '',
+          )}
         >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 25, right: 16, left: -18, bottom: 5 }}>
               <defs>
                 <linearGradient id="savings-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#4b9d83" stopOpacity={0.2} />
-                  <stop offset="100%" stopColor="#4b9d83" stopOpacity={0.015} />
+                  <stop offset="0%" stopColor="var(--chart-fill)" stopOpacity={0.2} />
+                  <stop offset="100%" stopColor="var(--chart-fill)" stopOpacity={0.015} />
                 </linearGradient>
               </defs>
-              <CartesianGrid vertical={false} stroke="#e9eceb" strokeDasharray="3 4" />
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
               <XAxis
                 dataKey="time"
                 type="number"
                 domain={['dataMin', 'dataMax']}
-                tickFormatter={(value) => format(new Date(value), projection ? 'MMM yy' : 'MMM')}
+                tickFormatter={(value) =>
+                  format(new Date(value), projection ? 'MMM yy' : 'MMM', { locale: dateLocale })
+                }
                 axisLine={false}
                 tickLine={false}
                 minTickGap={35}
                 tickMargin={14}
-                tick={{ fill: '#858b88', fontSize: 11 }}
+                tick={{ fill: 'var(--chart-tick)', fontSize: 11 }}
               />
               <YAxis
-                tickFormatter={(value) => formatMoney(value, plan.goal.currency, true)}
+                tickFormatter={(value) => formatMoney(value, plan.goal.currency, true, intlLocale)}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#858b88', fontSize: 11 }}
+                tick={{ fill: 'var(--chart-tick)', fontSize: 11 }}
                 tickMargin={10}
                 width={75}
               />
               <Tooltip
-                labelFormatter={(value) => format(new Date(Number(value)), 'dd MMM yyyy')}
+                labelFormatter={(value) =>
+                  format(new Date(Number(value)), 'dd MMM yyyy', { locale: dateLocale })
+                }
                 formatter={(value, name) => [
-                  formatMoney(Number(value), plan.goal.currency),
-                  name === 'savings' ? 'Savings' : 'Projected',
+                  formatMoney(Number(value), plan.goal.currency, false, intlLocale),
+                  name === 'savings' ? t.views.tooltipSavings : t.views.tooltipProjected,
                 ]}
-                contentStyle={{ border: '1px solid #e5e9e6', borderRadius: 6, fontSize: 12 }}
+                contentStyle={{
+                  background: 'var(--surface)',
+                  color: 'var(--text)',
+                  border: '1px solid var(--chart-tooltip-border)',
+                  borderRadius: 6,
+                  fontSize: 12,
+                }}
               />
               {projection && canProject && (
                 <ReferenceLine
                   y={summary.deposit}
-                  stroke="#c18d4a"
+                  stroke="var(--chart-goal-line)"
                   strokeDasharray="5 5"
                   label={{
-                    value: 'Deposit goal',
+                    value: t.views.depositGoalLabel,
                     position: 'insideTopLeft',
-                    fill: '#9b6f3e',
+                    fill: 'var(--chart-goal-label)',
                     fontSize: 11,
                   }}
                 />
@@ -237,17 +257,17 @@ function SavingsChart({ plan }: { plan: Plan }) {
               <Area
                 type="monotone"
                 dataKey="savings"
-                stroke="#28755f"
+                stroke="var(--chart-line)"
                 strokeWidth={2.5}
                 fill="url(#savings-fill)"
-                activeDot={{ r: 5, strokeWidth: 3, stroke: 'white' }}
+                activeDot={{ r: 5, strokeWidth: 3, stroke: 'var(--surface)' }}
                 dot={data.length === 1}
                 isAnimationActive={false}
               />
               <Area
                 type="linear"
                 dataKey="projected"
-                stroke="#86a998"
+                stroke="var(--chart-projected)"
                 strokeWidth={2}
                 strokeDasharray="6 5"
                 fill="none"
@@ -259,18 +279,26 @@ function SavingsChart({ plan }: { plan: Plan }) {
       ) : (
         <div className="chart-empty">
           <TrendingUp size={32} />
-          <h3>A fresh start</h3>
-          <p>No balance history yet.</p>
+          <h3>{t.views.freshStartTitle}</h3>
+          <p>{t.views.freshStartBody}</p>
         </div>
       )}
       <div className="chart-footnote">
         <span className="small-trend">
           <TrendingUp size={15} />
           {summary.entries.length > 1
-            ? `${formatMoney(summary.balance - summary.entries[0].balance, plan.goal.currency)} net saved since ${format(parseISO(summary.entries[0].date), 'MMM yyyy')}`
-            : 'Your savings journey starts here'}
+            ? t.views.netSavedSince(
+                formatMoney(
+                  summary.balance - summary.entries[0].balance,
+                  plan.goal.currency,
+                  false,
+                  intlLocale,
+                ),
+                format(parseISO(summary.entries[0].date), 'MMM yyyy', { locale: dateLocale }),
+              )
+            : t.views.journeyStarts}
         </span>
-        <span>{summary.entries.length} balance updates</span>
+        <span>{t.views.balanceUpdatesCount(summary.entries.length)}</span>
       </div>
     </section>
   )
@@ -284,18 +312,21 @@ export function Overview({
   onHistory,
   onMortgage,
 }: ViewProps & { onGoal: () => void; onHistory: () => void; onMortgage: () => void }) {
+  const { t, dateLocale, intlLocale } = useI18n()
   const summary = savingsSummary(plan)
-  const money = (value: number) => formatMoney(value, plan.goal.currency)
+  const money = (value: number) => formatMoney(value, plan.goal.currency, false, intlLocale)
   const reached = summary.balance >= summary.deposit
   const latest = summary.entries.at(-1)
-  const targetDate = summary.depositDate ? format(summary.depositDate, 'MMM yyyy') : null
+  const targetDate = summary.depositDate
+    ? format(summary.depositDate, 'MMM yyyy', { locale: dateLocale })
+    : null
   return (
     <>
-      <section className="summary-band" aria-label="Savings summary">
+      <section className="summary-band" aria-label={t.views.totalSaved}>
         <div className="summary-stat primary-stat">
           <span className="stat-label">
             <Wallet size={16} />
-            Total saved
+            {t.views.totalSaved}
           </span>
           <div className="stat-number">
             {money(summary.balance)}
@@ -309,52 +340,50 @@ export function Overview({
                   {summary.latestChange >= 0 ? '+' : ''}
                   {money(summary.latestChange)}
                 </span>
-                <span>since last update</span>
+                <span>{t.views.sinceLastUpdate}</span>
               </>
             ) : (
-              <span>Your current savings balance</span>
+              <span>{t.views.currentBalanceLabel}</span>
             )}
           </div>
         </div>
         <div className="summary-stat">
           <span className="stat-label">
             <Target size={16} />
-            Left for your deposit
+            {t.views.leftForDeposit}
           </span>
           <div className="stat-number">{money(summary.remaining)}</div>
           <div className="stat-foot">
             <span className="mini-dot" />
-            <span>
-              {summary.depositProgress.toFixed(1)}% of {money(summary.deposit)} saved
-            </span>
+            <span>{t.views.percentOfSaved(summary.depositProgress.toFixed(1), money(summary.deposit))}</span>
           </div>
         </div>
         <div className="summary-stat">
           <span className="stat-label">
             <CalendarDays size={16} />
-            {reached ? 'Deposit milestone' : 'Deposit ready by'}
+            {reached ? t.views.depositMilestone : t.views.depositReadyBy}
           </span>
           <div className={`stat-number date-stat ${!targetDate ? 'no-estimate' : ''}`}>
             {reached
-              ? 'Goal reached'
+              ? t.views.goalReached
               : summary.stale
-                ? 'Update your balance'
+                ? t.views.updateBalancePrompt
                 : targetDate ||
                   (summary.monthly !== null && summary.monthly <= 0
-                    ? 'No upward trend'
-                    : 'Not enough history')}
+                    ? t.views.noUpwardTrend
+                    : t.views.notEnoughHistory)}
           </div>
           <div className="stat-foot">
             <span>
               {reached
-                ? 'Your next chapter can begin.'
+                ? t.views.nextChapterBegin
                 : summary.monthly && summary.monthly > 0
                   ? summary.stale
-                    ? 'Latest balance is more than 60 days old'
-                    : `At ${money(summary.monthly)}/month on average`
+                    ? t.views.staleBalance
+                    : t.views.monthlyAverage(money(summary.monthly))
                   : summary.monthly !== null
-                    ? 'Recent net savings are not positive'
-                    : 'Needs 3 updates spanning at least 60 days'}
+                    ? t.views.notPositive
+                    : t.views.needsThreeUpdates}
             </span>
           </div>
         </div>
@@ -363,11 +392,11 @@ export function Overview({
         <SavingsChart plan={plan} />
         <section className="goal-section" aria-labelledby="goal-heading">
           <div className="section-heading">
-            <h2 id="goal-heading">The place you're saving for</h2>
+            <h2 id="goal-heading">{t.views.placeYoureSavingFor}</h2>
             <button
               className="icon-button"
-              title="Edit goal"
-              aria-label="Edit goal"
+              title={t.views.editGoal}
+              aria-label={t.views.editGoal}
               onClick={onGoal}
             >
               <Ellipsis size={20} />
@@ -378,43 +407,47 @@ export function Overview({
               <img src="/home.jpg" alt="A modern white home with a garden and large windows" />
               <span className="photo-label">
                 <House size={13} />
-                Home ownership
+                {t.views.homeOwnership}
               </span>
             </div>
             <div className="goal-card-body">
               <div className="goal-name-row">
                 <div>
                   <h3>{plan.goal.name}</h3>
-                  <span>Your purchase goal</span>
+                  <span>{t.views.yourPurchaseGoal}</span>
                 </div>
                 <strong>{money(plan.goal.price)}</strong>
               </div>
               <div className="goal-progress-heading">
                 <span>
                   <i className="legend-dot green" />
-                  Cash deposit <small>{plan.goal.depositPercent}%</small>
+                  {t.views.cashDeposit} <small>{plan.goal.depositPercent}%</small>
                 </span>
                 <strong>{summary.depositProgress.toFixed(1)}%</strong>
               </div>
-              <Progress value={summary.depositProgress} label="Cash deposit progress" />
+              <Progress value={summary.depositProgress} label={t.views.cashDepositProgressAria} />
               <div className="goal-progress-caption">
                 <strong>{money(summary.balance)}</strong>
-                <span>of {money(summary.deposit)}</span>
+                <span>{t.views.ofAmount(money(summary.deposit))}</span>
               </div>
               <div className="goal-progress-heading purchase">
                 <span>
                   <i className="legend-dot gold" />
-                  Full purchase price
+                  {t.views.fullPurchasePrice}
                 </span>
                 <strong>{summary.totalProgress.toFixed(1)}%</strong>
               </div>
-              <Progress value={summary.totalProgress} label="Full purchase price progress" warm />
+              <Progress
+                value={summary.totalProgress}
+                label={t.views.fullPurchasePriceProgressAria}
+                warm
+              />
               <div className="goal-progress-caption">
-                <span>{money(Math.max(0, plan.goal.price - summary.balance))} left to save</span>
-                <span>of {money(plan.goal.price)}</span>
+                <span>{t.views.leftToSave(money(Math.max(0, plan.goal.price - summary.balance)))}</span>
+                <span>{t.views.ofAmount(money(plan.goal.price))}</span>
               </div>
               <button className="goal-edit-link" onClick={onGoal}>
-                Adjust your goal
+                {t.views.adjustGoal}
                 <ArrowRight size={14} />
               </button>
             </div>
@@ -426,29 +459,30 @@ export function Overview({
           <Landmark size={20} />
         </span>
         <div>
-          <h3>{reached ? 'Your deposit is ready.' : 'A deposit first. A home next.'}</h3>
+          <h3>{reached ? t.views.depositReadyTitle : t.views.depositFirstTitle}</h3>
           <p>
-            With a {plan.goal.depositPercent}% deposit, your estimated mortgage is{' '}
-            <strong>{money(plan.goal.price - summary.deposit)}</strong>.
+            {t.views.depositEstimateMortgage.before(plan.goal.depositPercent)}
+            <strong>{money(plan.goal.price - summary.deposit)}</strong>
+            {t.views.depositEstimateMortgage.after}
           </p>
         </div>
         <button className="text-button" onClick={onMortgage}>
-          Explore your mortgage
+          {t.views.exploreYourMortgage}
           <ArrowRight size={15} />
         </button>
       </div>
       <section className="recent-section">
         <div className="section-heading">
           <div>
-            <h2>Recent activity</h2>
+            <h2>{t.views.recentActivity}</h2>
             <p>
               {latest
-                ? `Last balance update on ${format(parseISO(latest.date), 'dd MMM yyyy')}`
-                : 'No updates yet'}
+                ? t.views.lastUpdateOn(format(parseISO(latest.date), 'dd MMM yyyy', { locale: dateLocale }))
+                : t.views.noUpdatesYet}
             </p>
           </div>
           <button className="text-button" onClick={onHistory}>
-            View all history
+            {t.views.viewAllHistory}
             <ArrowRight size={15} />
           </button>
         </div>
@@ -461,10 +495,10 @@ export function Overview({
         ) : (
           <div className="empty-state">
             <Wallet size={28} />
-            <h3>Your first balance starts the story.</h3>
+            <h3>{t.views.firstBalanceStory}</h3>
             <button className="button primary" onClick={onAdd}>
               <Plus size={16} />
-              Add balance
+              {t.views.addFirstBalance}
             </button>
           </div>
         )}
@@ -472,9 +506,9 @@ export function Overview({
       <div className="dashboard-footer">
         <span>
           <span className="mini-dot" />
-          {reached ? 'Deposit complete' : 'One goal. Steady progress.'}
+          {reached ? t.views.depositComplete : t.views.oneGoalSteadyProgress}
         </span>
-        <span>All amounts in {plan.goal.currency}</span>
+        <span>{t.views.allAmountsIn(plan.goal.currency)}</span>
       </div>
     </>
   )
@@ -488,6 +522,7 @@ export function History({
   onImport,
   onExport,
 }: ViewProps & { onImport: () => void; onExport: () => void }) {
+  const { t, dateLocale, intlLocale } = useI18n()
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const summary = savingsSummary(plan)
@@ -502,19 +537,19 @@ export function History({
     <>
       <section className="history-summary">
         <div>
-          <span className="stat-label">Current balance</span>
-          <strong>{formatMoney(summary.balance, plan.goal.currency)}</strong>
+          <span className="stat-label">{t.views.currentBalance}</span>
+          <strong>{formatMoney(summary.balance, plan.goal.currency, false, intlLocale)}</strong>
         </div>
         <div>
-          <span className="stat-label">Balance updates</span>
+          <span className="stat-label">{t.views.balanceUpdatesStat}</span>
           <strong>{plan.entries.length}</strong>
         </div>
         <div>
-          <span className="stat-label">First recorded</span>
+          <span className="stat-label">{t.views.firstRecorded}</span>
           <strong className="history-date">
             {summary.entries[0]
-              ? format(parseISO(summary.entries[0].date), 'dd MMM yyyy')
-              : 'Not yet'}
+              ? format(parseISO(summary.entries[0].date), 'dd MMM yyyy', { locale: dateLocale })
+              : t.views.notYet}
           </strong>
         </div>
       </section>
@@ -522,8 +557,8 @@ export function History({
         <label className="search-field">
           <Search size={17} />
           <input
-            aria-label="Search balance history"
-            placeholder="Search history..."
+            aria-label={t.views.searchHistory}
+            placeholder={t.views.searchPlaceholder}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value)
@@ -534,15 +569,15 @@ export function History({
         <div className="toolbar-actions">
           <button className="button secondary" onClick={onImport}>
             <Upload size={16} />
-            Import
+            {t.views.import}
           </button>
           <button className="button secondary" onClick={onExport}>
             <Download size={16} />
-            Export
+            {t.views.export}
           </button>
         </div>
       </div>
-      <section className="history-section" aria-label="Balance history">
+      <section className="history-section" aria-label={t.views.balanceHistoryAria}>
         {filtered.length ? (
           <BalanceRows
             entries={filtered.slice(currentPage * 10, (currentPage + 1) * 10)}
@@ -553,11 +588,11 @@ export function History({
         ) : (
           <div className="empty-state">
             <Search size={30} />
-            <h3>{search ? 'No matching balances' : 'No balances yet'}</h3>
+            <h3>{search ? t.views.noMatchingBalances : t.views.noBalancesYet}</h3>
             {!search && (
               <button className="button primary" onClick={onAdd}>
                 <Plus size={16} />
-                Add your first balance
+                {t.views.addFirstBalance}
               </button>
             )}
           </div>
@@ -565,26 +600,28 @@ export function History({
         <div className="pagination">
           <span>
             {filtered.length
-              ? `${currentPage * 10 + 1}-${Math.min((currentPage + 1) * 10, filtered.length)} of ${filtered.length} updates`
-              : '0 updates'}
+              ? t.views.paginationRange(
+                  currentPage * 10 + 1,
+                  Math.min((currentPage + 1) * 10, filtered.length),
+                  filtered.length,
+                )
+              : t.views.paginationZero}
           </span>
           <div>
             <button
               className="icon-button"
-              title="Previous page"
-              aria-label="Previous page"
+              title={t.views.previousPage}
+              aria-label={t.views.previousPage}
               disabled={currentPage === 0}
               onClick={() => setPage(currentPage - 1)}
             >
               <ChevronLeft size={18} />
             </button>
-            <span>
-              {currentPage + 1} / {pages}
-            </span>
+            <span>{t.views.pageOf(currentPage + 1, pages)}</span>
             <button
               className="icon-button"
-              title="Next page"
-              aria-label="Next page"
+              title={t.views.nextPage}
+              aria-label={t.views.nextPage}
               disabled={currentPage >= pages - 1}
               onClick={() => setPage(currentPage + 1)}
             >
@@ -593,10 +630,7 @@ export function History({
           </div>
         </div>
       </section>
-      <p className="fine-print">
-        Entries are total balances, not individual deposits. Changes to any date update your savings
-        trend.
-      </p>
+      <p className="fine-print">{t.views.historyFinePrint}</p>
     </>
   )
 }
@@ -610,6 +644,7 @@ export function Mortgage({
   onSave: (plan: Plan) => Promise<void>
   busy: boolean
 }) {
+  const { t, dateLocale, intlLocale } = useI18n()
   const [rate, setRate] = useState(String(plan.mortgage.interestRate))
   const [years, setYears] = useState(String(plan.mortgage.years))
   const [extra, setExtra] = useState(String(plan.mortgage.extraMonthly))
@@ -634,7 +669,7 @@ export function Mortgage({
       ? summary.depositDate
       : parseISO(today())
   const payoff = loan ? addMonths(start, loan.months) : null
-  const money = (value: number) => formatMoney(value, plan.goal.currency)
+  const money = (value: number) => formatMoney(value, plan.goal.currency, false, intlLocale)
   const dirty =
     Number(rate) !== plan.mortgage.interestRate ||
     Number(years) !== plan.mortgage.years ||
@@ -646,10 +681,10 @@ export function Mortgage({
           <Landmark size={25} />
         </span>
         <div>
-          <h2>A clearer picture of borrowing.</h2>
+          <h2>{t.views.mortgageIntroTitle}</h2>
           <p>
-            {money(plan.goal.price)} home - {money(summary.deposit)} cash deposit ={' '}
-            <strong>{money(principal)} mortgage</strong>
+            {t.views.mortgageEquation.before(money(plan.goal.price), money(summary.deposit))}
+            <strong>{t.views.mortgageEquation.bold(money(principal))}</strong>
           </p>
         </div>
       </div>
@@ -669,13 +704,13 @@ export function Mortgage({
                 },
               })
             } catch (problem) {
-              setError(problem instanceof Error ? problem.message : 'Could not save.')
+              setError(problem instanceof Error ? problem.message : t.common.somethingWrong)
             }
           }}
         >
-          <h2>Your mortgage</h2>
+          <h2>{t.views.yourMortgage}</h2>
           <label>
-            Annual interest rate
+            {t.views.annualInterestRate}
             <div className="input-unit">
               <input
                 type="number"
@@ -690,7 +725,7 @@ export function Mortgage({
             </div>
           </label>
           <label>
-            Loan term
+            {t.views.loanTerm}
             <div className="input-unit">
               <input
                 type="number"
@@ -701,11 +736,11 @@ export function Mortgage({
                 value={years}
                 onChange={(event) => setYears(event.target.value)}
               />
-              <span>years</span>
+              <span>{t.views.years}</span>
             </div>
           </label>
           <label>
-            Extra monthly repayment
+            {t.views.extraMonthlyRepayment}
             <div className="input-unit">
               <input
                 type="number"
@@ -725,90 +760,96 @@ export function Mortgage({
               checked={startNow}
               onChange={(event) => setStartNow(event.target.checked)}
             />
-            Assume the loan starts today
+            {t.views.assumeLoanStartsToday}
           </label>
           <div className="start-date">
             <CalendarDays size={16} />
             <span>
-              Assumed start: <strong>{format(start, 'MMM yyyy')}</strong>
+              {t.views.assumedStart} <strong>{format(start, 'MMM yyyy', { locale: dateLocale })}</strong>
             </span>
           </div>
           <FormError error={error} />
           <button className="button primary" disabled={busy || !valid || !dirty}>
             <Check size={16} />
-            {busy ? 'Saving...' : 'Save assumptions'}
+            {busy ? t.views.savingBusy : t.views.saveAssumptions}
           </button>
         </form>
-        <section className="mortgage-results" aria-label="Mortgage calculation">
+        <section className="mortgage-results" aria-label={t.views.remainingMortgage}>
           {loan ? (
             <>
               <div className="loan-metrics">
                 <div>
-                  <span className="stat-label">Monthly repayment</span>
+                  <span className="stat-label">{t.views.monthlyRepayment}</span>
                   <strong>{money(loan.payment + (principal > 0 ? Number(extra) : 0))}</strong>
                   <small>
                     {Number(extra) > 0
-                      ? `Includes ${money(Number(extra))} extra`
-                      : 'Principal + interest'}
+                      ? t.views.includesExtra(money(Number(extra)))
+                      : t.views.principalPlusInterest}
                   </small>
                 </div>
                 <div>
-                  <span className="stat-label">Total interest</span>
+                  <span className="stat-label">{t.views.totalInterest}</span>
                   <strong className="interest-number">{money(loan.totalInterest)}</strong>
-                  <small>In addition to {money(principal)} borrowed</small>
+                  <small>{t.views.inAdditionTo(money(principal))}</small>
                 </div>
                 <div>
-                  <span className="stat-label">Mortgage-free by</span>
-                  <strong>{principal ? format(payoff!, 'MMM yyyy') : 'No loan needed'}</strong>
-                  <small>
-                    {Math.floor(loan.months / 12)} years {loan.months % 12} months
-                  </small>
+                  <span className="stat-label">{t.views.mortgageFreeBy}</span>
+                  <strong>
+                    {principal ? format(payoff!, 'MMM yyyy', { locale: dateLocale }) : t.views.noLoanNeeded}
+                  </strong>
+                  <small>{t.views.yearsMonths(Math.floor(loan.months / 12), loan.months % 12)}</small>
                 </div>
               </div>
               <div className="section-heading amortization-heading">
-                <h2>Your remaining mortgage</h2>
+                <h2>{t.views.remainingMortgage}</h2>
                 <span className="chart-key">
                   <i className="legend-dot green" />
-                  Outstanding balance
+                  {t.views.outstandingBalance}
                 </span>
               </div>
               <div
                 className="mortgage-chart"
                 role="img"
-                aria-label={`Loan paid off after ${loan.months} months, with ${money(loan.totalInterest)} total interest`}
+                aria-label={t.views.mortgageChartAria(loan.months, money(loan.totalInterest))}
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={loan.schedule}
                     margin={{ top: 15, right: 10, left: -15, bottom: 10 }}
                   >
-                    <CartesianGrid vertical={false} stroke="#e9eceb" strokeDasharray="3 4" />
+                    <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
                     <XAxis
                       dataKey="year"
                       type="number"
                       domain={[0, Math.max(1, loan.months / 12)]}
-                      tickFormatter={(value) => `Year ${Math.round(value)}`}
+                      tickFormatter={(value) => t.views.yearTick(Math.round(value))}
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 11, fill: '#858b88' }}
+                      tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
                     />
                     <YAxis
                       tickFormatter={(value) => money(value).replace(',000', 'k')}
                       axisLine={false}
                       tickLine={false}
                       width={85}
-                      tick={{ fontSize: 11, fill: '#858b88' }}
+                      tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
                     />
                     <Tooltip
-                      labelFormatter={(value) => `Year ${Number(value).toFixed(1)}`}
-                      formatter={(value) => [money(Number(value)), 'Balance']}
-                      contentStyle={{ borderRadius: 6, fontSize: 12 }}
+                      labelFormatter={(value) => t.views.yearTick(Number(Number(value).toFixed(1)))}
+                      formatter={(value) => [money(Number(value)), t.views.tooltipBalance]}
+                      contentStyle={{
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                        border: '1px solid var(--chart-tooltip-border)',
+                        borderRadius: 6,
+                        fontSize: 12,
+                      }}
                     />
                     <Area
                       type="monotone"
                       dataKey="balance"
-                      stroke="#28755f"
-                      fill="#e7f1eb"
+                      stroke="var(--chart-line)"
+                      fill="var(--chart-mortgage-fill)"
                       strokeWidth={2.5}
                       isAnimationActive={false}
                     />
@@ -816,15 +857,18 @@ export function Mortgage({
                 </ResponsiveContainer>
               </div>
               <div className="loan-total">
-                <span>Total repaid to the bank</span>
+                <span>{t.views.totalRepaidToBank}</span>
                 <strong>{money(loan.totalPaid)}</strong>
               </div>
               {loan.interestSaved > 1 && (
                 <div className="interest-saving">
                   <TrendingUp size={18} />
                   <span>
-                    Extra repayments save <strong>{money(loan.interestSaved)}</strong> in interest
-                    and <strong>{Number(years) * 12 - loan.months} months</strong>.
+                    {t.views.interestSaving.before}
+                    <strong>{money(loan.interestSaved)}</strong>
+                    {t.views.interestSaving.middle}
+                    <strong>{t.views.interestSaving.monthsText(Number(years) * 12 - loan.months)}</strong>
+                    {t.views.interestSaving.after}
                   </span>
                 </div>
               )}
@@ -832,8 +876,8 @@ export function Mortgage({
           ) : (
             <div className="empty-state">
               <CircleDollarSign size={28} />
-              <h3>Check your loan assumptions</h3>
-              <p>Use an interest rate from 0-30% and a term from 1-50 years.</p>
+              <h3>{t.views.checkAssumptions}</h3>
+              <p>{t.views.checkAssumptionsBody}</p>
             </div>
           )}
         </section>
@@ -841,22 +885,27 @@ export function Mortgage({
       {loan && loan.schedule.length > 1 && (
         <details className="repayment-schedule">
           <summary>
-            Annual repayment schedule<span>{loan.schedule.length - 1} periods</span>
+            {t.views.repaymentSchedule}
+            <span>{t.views.periodsCount(loan.schedule.length - 1)}</span>
           </summary>
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Through</th>
-                  <th className="numeric">Principal repaid</th>
-                  <th className="numeric">Interest paid</th>
-                  <th className="numeric">Balance left</th>
+                  <th>{t.views.through}</th>
+                  <th className="numeric">{t.views.principalRepaid}</th>
+                  <th className="numeric">{t.views.interestPaid}</th>
+                  <th className="numeric">{t.views.balanceLeft}</th>
                 </tr>
               </thead>
               <tbody>
                 {loan.schedule.slice(1).map((row) => (
                   <tr key={row.year}>
-                    <td>{format(addMonths(start, Math.round(row.year * 12)), 'MMM yyyy')}</td>
+                    <td>
+                      {format(addMonths(start, Math.round(row.year * 12)), 'MMM yyyy', {
+                        locale: dateLocale,
+                      })}
+                    </td>
                     <td className="numeric">{money(row.principal)}</td>
                     <td className="numeric">{money(row.interest)}</td>
                     <td className="numeric">{money(row.balance)}</td>
@@ -868,17 +917,18 @@ export function Mortgage({
         </details>
       )}
       <p className="fine-print">
-        Estimate only, not a loan offer. Assumes a fixed rate, monthly repayments, and no fees,
-        taxes, insurance, or early-repayment penalties.{' '}
-        {!summary.depositDate && !startNow
-          ? 'No deposit forecast is available, so the loan is assumed to start today.'
-          : 'The default start date follows your deposit forecast, or today if already reached.'}
+        {t.views.mortgageFinePrint(
+          !summary.depositDate && !startNow
+            ? t.views.mortgageFinePrintNoDeposit
+            : t.views.mortgageFinePrintWithDeposit,
+        )}
       </p>
     </>
   )
 }
 
 export function ProjectionNote({ plan }: { plan: Plan }) {
+  const { t, dateLocale } = useI18n()
   const summary = savingsSummary(plan)
   const months = summary.depositDate
     ? Math.max(0, differenceInMonths(summary.depositDate, new Date()))
@@ -888,17 +938,20 @@ export function ProjectionNote({ plan }: { plan: Plan }) {
       <TrendingUp size={16} />
       <p>
         {summary.balance >= summary.deposit
-          ? 'Deposit target reached.'
+          ? t.views.depositTargetReached
           : summary.monthly !== null && summary.monthly <= 0
-            ? 'Your recent balance is flat or declining. There is no reliable completion date yet.'
+            ? t.views.flatOrDeclining
             : summary.stale
-              ? 'Your latest balance is more than 60 days old. A current balance is needed for a reliable forecast.'
+              ? t.views.staleNeedsCurrent
               : months !== null
-                ? `Deposit in about ${months > 0 ? `${months} months` : 'one month or less'}. Full purchase price projected for ${summary.purchaseDate ? format(summary.purchaseDate, 'MMM yyyy') : 'beyond the forecast range'}.`
-                : 'A forecast needs at least 3 balances spanning 60 days within the latest 6 months.'}{' '}
-        <span>
-          Projections use recent net savings, not investment returns, and are not guaranteed.
-        </span>
+                ? t.views.depositInMonths(
+                    months,
+                    summary.purchaseDate
+                      ? format(summary.purchaseDate, 'MMM yyyy', { locale: dateLocale })
+                      : t.views.beyondForecastRange,
+                  )
+                : t.views.needsThreeBalances}{' '}
+        <span>{t.views.projectionDisclaimer}</span>
       </p>
     </div>
   )

@@ -173,8 +173,13 @@ export function mortgageSummary(
   }
 }
 
-export function formatMoney(value: number, currency: Plan['goal']['currency'], compact = false) {
-  return new Intl.NumberFormat('en-IE', {
+export function formatMoney(
+  value: number,
+  currency: Plan['goal']['currency'],
+  compact = false,
+  locale = 'en-IE',
+) {
+  return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
     maximumFractionDigits: 0,
