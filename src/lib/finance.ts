@@ -84,6 +84,20 @@ export function sortedEntries(entries: Entry[]) {
   return [...entries].sort((first, second) => first.date.localeCompare(second.date))
 }
 
+/**
+ * Merges imported entries into an existing list, one balance per date.
+ * An imported entry replaces any existing entry on the same date (keeping
+ * that entry's id), and is otherwise added as a new entry.
+ */
+export function mergeEntries(existing: Entry[], imported: Entry[]): Entry[] {
+  const byDate = new Map(existing.map((entry) => [entry.date, entry]))
+  for (const entry of imported) {
+    const prior = byDate.get(entry.date)
+    byDate.set(entry.date, prior ? { ...entry, id: prior.id } : entry)
+  }
+  return sortedEntries([...byDate.values()])
+}
+
 export function savingsSummary(plan: Plan, asOf = new Date()) {
   const entries = sortedEntries(plan.entries)
   const latest = entries.at(-1)

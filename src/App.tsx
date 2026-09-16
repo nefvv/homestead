@@ -28,7 +28,7 @@ import { History, Mortgage, Overview, ProjectionNote } from './components/Views'
 import { Modal } from './components/ui'
 import { PreferencesBar } from './components/Preferences'
 import { demoPlan, formatMoney, planSchema, type Entry, type Plan } from './lib/finance'
-import { saveVault, type Session } from './lib/vault'
+import { forgetDevice, restoreRememberedSession, saveVault, type Session } from './lib/vault'
 import { useI18n } from './lib/i18n'
 import './App.css'
 
@@ -40,6 +40,19 @@ function rememberedUsername() {
     return localStorage.getItem('homestead:last-user') ?? ''
   } catch {
     return ''
+  }
+}
+
+// Set only when this tab's session idle-locks, so a reload can't silently
+// bypass that walk-away protection by re-running the remembered-device
+// auto-unlock. Cleared when the browser/tab session ends, so a genuinely
+// new visit still unlocks automatically.
+const idleLockedKey = 'homestead:idle-locked'
+function idleLockActive() {
+  try {
+    return sessionStorage.getItem(idleLockedKey) === '1'
+  } catch {
+    return false
   }
 }
 
@@ -59,6 +72,7 @@ function App() {
   const [plan, setPlan] = useState<Plan>(demoPlan)
   const [session, setSession] = useState<Session | null>(null)
   const [locked, setLocked] = useState(() => !!rememberedUsername())
+  const [checkingDevice, setCheckingDevice] = useState(() => !idleLockActive())
   const [view, setView] = useState<View>('overview')
   const [dialog, setDialog] = useState<Dialog>(null)
   const [selectedEntry, setSelectedEntry] = useState<Entry | undefined>()
@@ -69,7 +83,7 @@ function App() {
   const epoch = useRef(0)
   const sample = !session
 
-  const lock = () => {
+  const lock = (reason: 'manual' | 'idle' = 'manual') => {
     epoch.current += 1
     setSession(null)
     setPlan(demoPlan())
@@ -78,8 +92,17 @@ function App() {
     setSelectedEntry(undefined)
     setToast('')
     setMenuOpen(false)
+    if (reason === 'manual') {
+      void forgetDevice()
+    } else {
+      try {
+        sessionStorage.setItem(idleLockedKey, '1')
+      } catch {
+        // Storage unavailable; the remembered device may auto-unlock on reload.
+      }
+    }
   }
-  const lockOnIdle = useEffectEvent(lock)
+  const lockOnIdle = useEffectEvent(() => lock('idle'))
   useEffect(() => {
     if (!session) return
     let lastActivity = Date.now()
@@ -178,11 +201,41 @@ function App() {
     setLocked(false)
     setDialog(null)
   }
+  const finishDeviceCheck = useEffectEvent(
+    (restored: { plan: Plan; session: Session } | null) => {
+      if (restored) unlock(restored.plan, restored.session)
+      setCheckingDevice(false)
+    },
+  )
+  useEffect(() => {
+    if (!checkingDevice) return
+    let cancelled = false
+    void restoreRememberedSession().then((restored) => {
+      if (!cancelled) finishDeviceCheck(restored)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [checkingDevice])
   const navigation = [
     { id: 'overview', label: t.nav.overview, icon: LayoutDashboard },
     { id: 'history', label: t.nav.history, icon: ChartNoAxesCombined },
     { id: 'mortgage', label: t.nav.mortgage, icon: House },
   ] as const
+
+  if (checkingDevice)
+    return (
+      <div className="locked-page">
+        <PreferencesBar />
+        <div className="locked-brand">
+          <span className="brand-symbol">
+            <House size={22} strokeWidth={1.7} />
+          </span>
+          homestead<span className="brand-period">.</span>
+        </div>
+        <span className="locked-footer">{t.app.checkingDevice}</span>
+      </div>
+    )
 
   if (locked)
     return (

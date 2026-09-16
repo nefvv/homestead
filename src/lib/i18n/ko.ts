@@ -41,6 +41,7 @@ export const ko = {
     toastSaved: '변경 사항을 암호화된 보관함에 저장했습니다',
     toastSampleUpdated: '샘플을 업데이트했습니다. 변경 사항은 저장되지 않습니다.',
     toastUnlocked: '개인 보관함의 잠금이 해제되었습니다',
+    checkingDevice: '기기를 확인하는 중…',
   },
   nav: {
     overview: '개요',
@@ -93,6 +94,8 @@ export const ko = {
     backupPassword: '백업 비밀번호',
     confirmPassword: '비밀번호 확인',
     encryptedBackup: '암호화된 백업',
+    rememberDevice: '이 기기에서 로그인 상태 유지',
+    rememberDeviceHint: '다음부터 이 기기에서 비밀번호 입력을 건너뜁니다. 보관함을 잠그면 꺼집니다.',
     submitLogin: '보관함 잠금 해제',
     submitRestore: '보관함 복원',
     submitCreate: '개인 보관함 만들기',
@@ -164,14 +167,34 @@ export const ko = {
   importDialog: {
     title: '진행 상황을 가져오세요.',
     subtitle: 'Homestead JSON 데이터 내보내기 파일을 가져옵니다.',
+    sourceJson: 'Homestead 백업',
+    sourceCsv: 'Trade Republic CSV',
     chooseFile: 'JSON 파일 선택',
     maxFileSize: '최대 파일 크기: 2MB',
     chooseFileAria: 'JSON 데이터 파일 선택',
     balancesCount: (count: number) => `잔액 ${count}건`,
     goalSuffix: '목표',
     replaceConfirm: (count: number) => `현재 목표와 잔액 항목 ${count}건 전체를 교체합니다.`,
+    csvHelp:
+      'Trade Republic에서 프로필 > 문서 > 거래 내역서에서 CSV 형식으로 내보내세요. 입출금, 카드 지출, 이자, 세이브백, 거래 수수료는 전액 계산됩니다. 매수 거래는 그 대금과 상쇄됩니다. 내보내기 파일에는 일별 시가 정보가 없어 손익을 추적할 수 없기 때문입니다.',
+    startingBalanceLabel: '이 파일 이전의 시작 잔액',
+    startingBalanceHint: '파일이 계좌 개설 시점부터의 전체 내역을 포함하지 않는 경우 사용하세요.',
+    chooseCsvFile: 'CSV 파일 선택',
+    chooseCsvFileAria: 'Trade Republic CSV 파일 선택',
+    maxCsvFileSize: '최대 파일 크기: 8MB',
+    csvPreviewSummary: (count: number, from: string, to: string) => `잔액 ${count}일 계산됨, ${from} ~ ${to}`,
+    csvPreviewLatest: (amount: string) => `최근 계산된 잔액: ${amount}`,
+    csvSkippedRows: (count: number) => `${count}개 행을 읽을 수 없어 건너뛰었습니다`,
+    csvCurrencyWarning: (detected: string, current: string) =>
+      `이 파일은 ${detected} 통화이지만 목표 통화는 ${current}입니다. 여기서 통화는 단순 표시일 뿐이며 금액은 환산되지 않습니다.`,
+    csvMergeConfirm: (count: number, overlap: number) =>
+      overlap > 0
+        ? `계산된 잔액 ${count}건을 추가하고, 같은 날짜의 기존 항목 ${overlap}건을 교체합니다.`
+        : `계산된 잔액 ${count}건을 내역에 추가합니다.`,
+    csvImportedNote: 'Trade Republic에서 가져옴',
     sampleWarning: '샘플 모드에서는 데이터가 저장되지 않습니다. 민감한 정보를 가져오기 전에 개인 보관함을 만드세요.',
     submit: '교체 후 가져오기',
+    submitCsv: '내역에 추가',
     submitBusy: '가져오는 중...',
     errorTooLarge: '2MB보다 작은 파일을 선택하세요.',
     errorEncryptedFile:

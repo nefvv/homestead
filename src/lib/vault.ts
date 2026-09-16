@@ -72,6 +72,19 @@ export async function createSession(username: string, password: string): Promise
   return { username: normalized, key: await deriveKey(password, salt), salt: encode(salt) }
 }
 
+async function decryptWithSession(vault: Vault, session: Session) {
+  try {
+    const plaintext = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: decode(vault.iv) },
+      session.key,
+      decode(vault.ciphertext),
+    )
+    return parseImport(new TextDecoder().decode(plaintext))
+  } catch {
+    throw new Error('Unable to unlock. Check your username and password, or the backup file.')
+  }
+}
+
 export async function decryptVault(username: string, password: string, value: unknown) {
   const vault = vaultSchema.parse(value)
   const session = {
@@ -79,16 +92,7 @@ export async function decryptVault(username: string, password: string, value: un
     key: await deriveKey(password, decode(vault.salt)),
     salt: vault.salt,
   }
-  try {
-    const plaintext = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: decode(vault.iv) },
-      session.key,
-      decode(vault.ciphertext),
-    )
-    return { session, plan: parseImport(new TextDecoder().decode(plaintext)) }
-  } catch {
-    throw new Error('Unable to unlock. Check your username and password, or the backup file.')
-  }
+  return { session, plan: await decryptWithSession(vault, session) }
 }
 
 export function readVault(username: string) {
@@ -179,4 +183,92 @@ export async function resolveVault(username: string): Promise<Vault | null> {
     return synced
   }
   return local
+}
+
+// --- Remembered device --------------------------------------------------
+// "Keep me signed in" stores the derived AES-GCM key itself in IndexedDB as
+// a non-extractable CryptoKey - never the password, never exportable raw
+// key bytes. It survives reloads (IndexedDB supports storing CryptoKey via
+// structured clone) without weakening the vault the way persisting a
+// password or a plain unlock token would. A script running on the page
+// could still use the key to encrypt/decrypt while remembered, but cannot
+// read the password or export the key material.
+
+const deviceDbName = 'homestead-device'
+const deviceStoreName = 'sessions'
+const deviceRecordId = 'remembered'
+
+function openDeviceDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(deviceDbName, 1)
+    request.onupgradeneeded = () => request.result.createObjectStore(deviceStoreName)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+export async function rememberDevice(session: Session): Promise<void> {
+  try {
+    const db = await openDeviceDb()
+    await new Promise<void>((resolve, reject) => {
+      const store = db.transaction(deviceStoreName, 'readwrite').objectStore(deviceStoreName)
+      const request = store.put(
+        { username: session.username, key: session.key, salt: session.salt },
+        deviceRecordId,
+      )
+      request.onsuccess = () => resolve()
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+  } catch {
+    // IndexedDB unavailable (e.g. private browsing); remembering silently fails.
+  }
+}
+
+export async function forgetDevice(): Promise<void> {
+  try {
+    const db = await openDeviceDb()
+    await new Promise<void>((resolve, reject) => {
+      const request = db.transaction(deviceStoreName, 'readwrite').objectStore(deviceStoreName).delete(deviceRecordId)
+      request.onsuccess = () => resolve()
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+  } catch {
+    // ignore
+  }
+}
+
+async function recallDevice(): Promise<Session | null> {
+  try {
+    const db = await openDeviceDb()
+    const record = await new Promise<Session | undefined>((resolve, reject) => {
+      const request = db.transaction(deviceStoreName, 'readonly').objectStore(deviceStoreName).get(deviceRecordId)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return record ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Restores a session from a remembered device key, if one is stored and
+ * still unlocks that username's current vault. Forgets the device on any
+ * failure (deleted vault, password changed elsewhere, corrupted key) so a
+ * stale remembered device doesn't keep failing silently.
+ */
+export async function restoreRememberedSession(): Promise<{ session: Session; plan: Plan } | null> {
+  const remembered = await recallDevice()
+  if (!remembered) return null
+  try {
+    const vault = await resolveVault(remembered.username)
+    if (!vault) throw new Error('No vault to unlock.')
+    return { session: remembered, plan: await decryptWithSession(vault, remembered) }
+  } catch {
+    await forgetDevice()
+    return null
+  }
 }

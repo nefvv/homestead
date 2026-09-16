@@ -41,6 +41,7 @@ export const ja = {
     toastSaved: '変更を暗号化されたボールトに保存しました',
     toastSampleUpdated: 'サンプルを更新しました。変更は保存されません。',
     toastUnlocked: 'プライベートボールトのロックを解除しました',
+    checkingDevice: 'デバイスを確認しています…',
   },
   nav: {
     overview: '概要',
@@ -93,6 +94,8 @@ export const ja = {
     backupPassword: 'バックアップのパスワード',
     confirmPassword: 'パスワード(確認)',
     encryptedBackup: '暗号化バックアップ',
+    rememberDevice: 'このデバイスでサインイン状態を保持',
+    rememberDeviceHint: '次回からこのデバイスでのパスワード入力を省略します。ボールトをロックするとオフになります。',
     submitLogin: 'ボールトのロックを解除',
     submitRestore: 'ボールトを復元',
     submitCreate: 'プライベートボールトを作成',
@@ -164,14 +167,35 @@ export const ja = {
   importDialog: {
     title: '進捗を持ち込む。',
     subtitle: 'HomesteadのJSONデータエクスポートをインポートします。',
+    sourceJson: 'Homesteadバックアップ',
+    sourceCsv: 'Trade Republic CSV',
     chooseFile: 'JSONファイルを選択',
     maxFileSize: '最大ファイルサイズ: 2MB',
     chooseFileAria: 'JSONデータファイルを選択',
     balancesCount: (count: number) => `残高 ${count} 件`,
     goalSuffix: '目標',
     replaceConfirm: (count: number) => `現在の目標と、残高の全${count}件を置き換えます。`,
+    csvHelp:
+      'Trade Republicの「プロフィール > 書類 > 取引レポート」からCSV形式でエクスポートしてください。入出金、カード利用、利息、Saveback、取引手数料はすべて計算に含まれます。買い注文はその代金と相殺されます。このエクスポートには日々の時価情報がなく、損益を追跡できないためです。',
+    startingBalanceLabel: 'このファイル以前の開始残高',
+    startingBalanceHint: 'ファイルが口座開設時からのすべての履歴を含まない場合に使用してください。',
+    chooseCsvFile: 'CSVファイルを選択',
+    chooseCsvFileAria: 'Trade Republic CSVファイルを選択',
+    maxCsvFileSize: '最大ファイルサイズ: 8MB',
+    csvPreviewSummary: (count: number, from: string, to: string) =>
+      `残高${count}日分を計算しました(${from}〜${to})`,
+    csvPreviewLatest: (amount: string) => `最新の計算残高: ${amount}`,
+    csvSkippedRows: (count: number) => `${count}行を読み取れずスキップしました`,
+    csvCurrencyWarning: (detected: string, current: string) =>
+      `このファイルは${detected}ですが、目標の通貨は${current}です。ここでの通貨は単なるラベルであり、金額は換算されません。`,
+    csvMergeConfirm: (count: number, overlap: number) =>
+      overlap > 0
+        ? `計算された残高${count}件を追加し、同じ日付の既存エントリ${overlap}件を置き換えます。`
+        : `計算された残高${count}件を履歴に追加します。`,
+    csvImportedNote: 'Trade Republicからインポート',
     sampleWarning: 'サンプルモードではデータは保存されません。重要な情報をインポートする前に、プライベートボールトを作成してください。',
     submit: '置き換えてインポート',
+    submitCsv: '履歴に追加',
     submitBusy: 'インポート中...',
     errorTooLarge: '2MB未満のファイルを選択してください。',
     errorEncryptedFile:

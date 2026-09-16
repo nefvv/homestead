@@ -191,3 +191,53 @@ test('encrypted backups restore and private sessions auto-lock', async ({ page }
   await expect(page.getByRole('heading', { name: 'Welcome home.' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Restored private home' })).toHaveCount(0)
 })
+
+test('remembers this device across a reload, then forgets it after a manual lock', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create your private space' }).click()
+  await page.getByLabel('Username', { exact: true }).fill('remember_test')
+  await page.getByLabel('Password', { exact: true }).fill('browser-test-password-only')
+  await page.getByLabel('Confirm password').fill('browser-test-password-only')
+  await page.getByLabel('Keep me signed in on this device').check()
+  await page.getByRole('button', { name: 'Create private vault' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Your first balance starts the story.' }),
+  ).toBeVisible()
+
+  await page.reload()
+  await expect(
+    page.getByRole('heading', { name: 'Your first balance starts the story.' }),
+  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome home.' })).toHaveCount(0)
+
+  await navigate(page, 'Lock your vault')
+  await expect(page.getByRole('heading', { name: 'Welcome home.' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Welcome home.' })).toBeVisible()
+})
+
+test('imports a Trade Republic CSV as balance history', async ({ page }) => {
+  await page.goto('/')
+  await createAccount(page)
+  await navigate(page, 'Savings history')
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Trade Republic CSV' }).click()
+  const csv = [
+    'datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code',
+    '2025-01-01T10:00:00Z,2025-01-01,DEFAULT,CASH,CUSTOMER_INBOUND,,Jamie,,,,1000.00,,,EUR,,,,,tx1,,,,',
+    '2025-02-01T10:00:00Z,2025-02-01,DEFAULT,TRADING,BUY,FUND,Fund,IE00,7,91.48,-640.33,-1.00,,EUR,,,,,tx2,,,,',
+  ].join('\n')
+  await page.getByLabel('Choose Trade Republic CSV file').setInputFiles({
+    name: 'transactions.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv),
+  })
+  await expect(page.getByText('Latest computed balance:')).toBeVisible()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Add to history' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  await expect(page.locator('.history-summary')).toContainText('999')
+})

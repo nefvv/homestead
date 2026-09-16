@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyPlan, mortgageSummary, parseImport, savingsSummary } from './finance'
+import { emptyPlan, mergeEntries, mortgageSummary, parseImport, savingsSummary } from './finance'
 
 describe('savings goals', () => {
   it('separates the cash deposit from the purchase price', () => {
@@ -79,5 +79,28 @@ describe('import validation', () => {
     expect(() => parseImport(JSON.stringify(plan))).toThrow()
     plan.entries = [{ id: 'a', date: '2099-01-01', balance: 100, note: '' }]
     expect(() => parseImport(JSON.stringify(plan))).toThrow()
+  })
+})
+
+describe('mergeEntries', () => {
+  it('replaces entries on matching dates and keeps the original id', () => {
+    const existing = [
+      { id: 'keep', date: '2025-01-01', balance: 100, note: 'old' },
+      { id: 'untouched', date: '2025-02-01', balance: 200, note: '' },
+    ]
+    const imported = [{ id: 'new-id', date: '2025-01-01', balance: 150, note: 'imported' }]
+    const merged = mergeEntries(existing, imported)
+    expect(merged).toEqual([
+      { id: 'keep', date: '2025-01-01', balance: 150, note: 'imported' },
+      { id: 'untouched', date: '2025-02-01', balance: 200, note: '' },
+    ])
+  })
+  it('adds entries on new dates and sorts the result', () => {
+    const existing = [{ id: 'a', date: '2025-03-01', balance: 100, note: '' }]
+    const imported = [{ id: 'b', date: '2025-01-01', balance: 50, note: '' }]
+    expect(mergeEntries(existing, imported).map((entry) => entry.date)).toEqual([
+      '2025-01-01',
+      '2025-03-01',
+    ])
   })
 })

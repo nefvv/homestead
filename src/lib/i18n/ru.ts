@@ -41,6 +41,7 @@ export const ru = {
     toastSaved: 'Изменения сохранены в зашифрованном хранилище',
     toastSampleUpdated: 'Пример обновлён. Изменения не сохраняются.',
     toastUnlocked: 'Ваше личное хранилище разблокировано',
+    checkingDevice: 'Проверка устройства…',
   },
   nav: {
     overview: 'Обзор',
@@ -93,6 +94,9 @@ export const ru = {
     backupPassword: 'Пароль резервной копии',
     confirmPassword: 'Подтвердите пароль',
     encryptedBackup: 'Зашифрованная резервная копия',
+    rememberDevice: 'Оставаться в системе на этом устройстве',
+    rememberDeviceHint:
+      'В следующий раз пароль на этом устройстве не потребуется. Блокировка хранилища отключает это.',
     submitLogin: 'Разблокировать хранилище',
     submitRestore: 'Восстановить хранилище',
     submitCreate: 'Создать личное хранилище',
@@ -164,14 +168,35 @@ export const ru = {
   importDialog: {
     title: 'Перенесите свой прогресс.',
     subtitle: 'Импортируйте экспорт данных Homestead в формате JSON.',
+    sourceJson: 'Резервная копия Homestead',
+    sourceCsv: 'CSV Trade Republic',
     chooseFile: 'Выберите файл JSON',
     maxFileSize: 'Максимальный размер файла: 2 МБ',
     chooseFileAria: 'Выберите файл данных JSON',
     balancesCount: (count: number) => `Балансов: ${count}`,
     goalSuffix: 'цель',
     replaceConfirm: (count: number) => `Заменить текущую цель и все записи баланса (${count}).`,
+    csvHelp:
+      'Экспортируйте это в Trade Republic в разделе Профиль > Документы > Отчёт о транзакциях, выбрав формат CSV. Пополнения, списания, траты по карте, проценты, кешбэк (saveback) и торговые комиссии учитываются полностью. Сделки на покупку взаимозачитываются с потраченными на них деньгами, так как экспорт не содержит ежедневных рыночных цен для отслеживания прибыли или убытка.',
+    startingBalanceLabel: 'Начальный баланс до этого файла',
+    startingBalanceHint: 'Используйте это, если файл не охватывает историю счёта с самого начала.',
+    chooseCsvFile: 'Выберите файл CSV',
+    chooseCsvFileAria: 'Выберите файл CSV Trade Republic',
+    maxCsvFileSize: 'Максимальный размер файла: 8 МБ',
+    csvPreviewSummary: (count: number, from: string, to: string) =>
+      `Рассчитано дней баланса: ${count}, с ${from} по ${to}`,
+    csvPreviewLatest: (amount: string) => `Последний рассчитанный баланс: ${amount}`,
+    csvSkippedRows: (count: number) => `Не удалось прочитать и было пропущено строк: ${count}`,
+    csvCurrencyWarning: (detected: string, current: string) =>
+      `Этот файл в валюте ${detected}, но валюта вашей цели - ${current}. Здесь валюта - это только подпись, суммы не конвертируются.`,
+    csvMergeConfirm: (count: number, overlap: number) =>
+      overlap > 0
+        ? `Добавить ${count} рассчитанных балансов, заменив ${overlap} существующих записей на те же даты.`
+        : `Добавить ${count} рассчитанных балансов в историю.`,
+    csvImportedNote: 'Импортировано из Trade Republic',
     sampleWarning: 'В демо-режиме данные не сохраняются. Создайте личное хранилище перед импортом конфиденциальной информации.',
     submit: 'Заменить и импортировать',
+    submitCsv: 'Добавить в историю',
     submitBusy: 'Импорт...',
     errorTooLarge: 'Выберите файл размером менее 2 МБ.',
     errorEncryptedFile:

@@ -41,6 +41,7 @@ export const de = {
     toastSaved: 'Änderungen in deinem verschlüsselten Tresor gespeichert',
     toastSampleUpdated: 'Beispiel aktualisiert. Änderungen werden nicht gespeichert.',
     toastUnlocked: 'Dein privater Tresor ist entsperrt',
+    checkingDevice: 'Gerät wird geprüft…',
   },
   nav: {
     overview: 'Übersicht',
@@ -93,6 +94,9 @@ export const de = {
     backupPassword: 'Sicherungspasswort',
     confirmPassword: 'Passwort bestätigen',
     encryptedBackup: 'Verschlüsselte Sicherung',
+    rememberDevice: 'Auf diesem Gerät angemeldet bleiben',
+    rememberDeviceHint:
+      'Überspringt hier künftig dein Passwort. Das Sperren des Tresors schaltet dies wieder aus.',
     submitLogin: 'Tresor entsperren',
     submitRestore: 'Tresor wiederherstellen',
     submitCreate: 'Privaten Tresor erstellen',
@@ -164,14 +168,38 @@ export const de = {
   importDialog: {
     title: 'Bring deinen Fortschritt mit.',
     subtitle: 'Importiere einen Homestead-JSON-Datenexport.',
+    sourceJson: 'Homestead-Sicherung',
+    sourceCsv: 'Trade-Republic-CSV',
     chooseFile: 'JSON-Datei auswählen',
     maxFileSize: 'Maximale Dateigröße: 2 MB',
     chooseFileAria: 'JSON-Datendatei auswählen',
     balancesCount: (count: number) => `${count} Kontostände`,
     goalSuffix: 'Ziel',
     replaceConfirm: (count: number) => `Mein aktuelles Ziel und alle ${count} Kontostand-Einträge ersetzen.`,
+    csvHelp:
+      'Exportiere dies bei Trade Republic unter Profil > Dokumente > Transaktionsbericht und wähle CSV. Einzahlungen, Auszahlungen, Kartenausgaben, Zinsen, Saveback und Handelsgebühren werden vollständig gezählt. Kaufaufträge werden mit dem dafür ausgegebenen Bargeld verrechnet, da der Export keine täglichen Marktwerte enthält, um Gewinne oder Verluste nachzuverfolgen.',
+    startingBalanceLabel: 'Startguthaben vor dieser Datei',
+    startingBalanceHint: 'Nutze dies, wenn die Datei nicht dein Konto von Anfang an abdeckt.',
+    chooseCsvFile: 'CSV-Datei auswählen',
+    chooseCsvFileAria: 'Trade-Republic-CSV-Datei auswählen',
+    maxCsvFileSize: 'Maximale Dateigröße: 8 MB',
+    csvPreviewSummary: (count: number, from: string, to: string) =>
+      `${count} Kontostand-Tage berechnet, ${from} bis ${to}`,
+    csvPreviewLatest: (amount: string) => `Zuletzt berechneter Kontostand: ${amount}`,
+    csvSkippedRows: (count: number) =>
+      count === 1
+        ? '1 Zeile konnte nicht gelesen werden und wurde übersprungen'
+        : `${count} Zeilen konnten nicht gelesen werden und wurden übersprungen`,
+    csvCurrencyWarning: (detected: string, current: string) =>
+      `Diese Datei ist in ${detected}, deine Zielwährung ist jedoch ${current}. Die Währung ist hier nur eine Bezeichnung, Beträge werden nicht umgerechnet.`,
+    csvMergeConfirm: (count: number, overlap: number) =>
+      overlap > 0
+        ? `${count} berechnete Kontostände hinzufügen und ${overlap} bestehende Einträge an denselben Daten ersetzen.`
+        : `${count} berechnete Kontostände zu deinem Verlauf hinzufügen.`,
+    csvImportedNote: 'Aus Trade Republic importiert',
     sampleWarning: 'Im Beispielmodus werden deine Daten nicht gespeichert. Erstelle einen privaten Tresor, bevor du sensible Informationen importierst.',
     submit: 'Ersetzen und importieren',
+    submitCsv: 'Zum Verlauf hinzufügen',
     submitBusy: 'Wird importiert...',
     errorTooLarge: 'Wähle eine Datei, die kleiner als 2 MB ist.',
     errorEncryptedFile:

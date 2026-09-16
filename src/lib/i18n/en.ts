@@ -42,6 +42,7 @@ export const en = {
     toastSaved: 'Changes saved to your encrypted vault',
     toastSampleUpdated: 'Sample updated. Changes are not saved.',
     toastUnlocked: 'Your private vault is unlocked',
+    checkingDevice: 'Checking this device…',
   },
   nav: {
     overview: 'Overview',
@@ -94,6 +95,8 @@ export const en = {
     backupPassword: 'Backup password',
     confirmPassword: 'Confirm password',
     encryptedBackup: 'Encrypted backup',
+    rememberDevice: 'Keep me signed in on this device',
+    rememberDeviceHint: 'Skips your password here next time. Locking the vault turns this off.',
     submitLogin: 'Unlock vault',
     submitRestore: 'Restore vault',
     submitCreate: 'Create private vault',
@@ -165,14 +168,38 @@ export const en = {
   importDialog: {
     title: 'Bring your progress along.',
     subtitle: 'Import a Homestead JSON data export.',
+    sourceJson: 'Homestead backup',
+    sourceCsv: 'Trade Republic CSV',
     chooseFile: 'Choose a JSON file',
     maxFileSize: 'Maximum file size: 2 MB',
     chooseFileAria: 'Choose JSON data file',
     balancesCount: (count: number) => `${count} ${count === 1 ? 'balance' : 'balances'}`,
     goalSuffix: 'goal',
     replaceConfirm: (count: number) => `Replace my current goal and all ${count} balance entries.`,
+    csvHelp:
+      'Export this from Trade Republic under Profile > Documents > Transaction report, then choose CSV. Deposits, withdrawals, card spending, interest, saveback, and trading fees are counted in full. Buy trades net out against the cash they cost, since the export has no daily market values to track gains or losses.',
+    startingBalanceLabel: 'Starting balance before this file',
+    startingBalanceHint: "Use this if the file doesn't cover your account from the very beginning.",
+    chooseCsvFile: 'Choose a CSV file',
+    chooseCsvFileAria: 'Choose Trade Republic CSV file',
+    maxCsvFileSize: 'Maximum file size: 8 MB',
+    csvPreviewSummary: (count: number, from: string, to: string) =>
+      `${count} balance ${count === 1 ? 'day' : 'days'} computed, ${from} to ${to}`,
+    csvPreviewLatest: (amount: string) => `Latest computed balance: ${amount}`,
+    csvSkippedRows: (count: number) =>
+      count === 1
+        ? '1 row could not be read and was skipped'
+        : `${count} rows could not be read and were skipped`,
+    csvCurrencyWarning: (detected: string, current: string) =>
+      `This file is in ${detected}, but your goal currency is ${current}. Currency is only a label here and amounts are not converted.`,
+    csvMergeConfirm: (count: number, overlap: number) =>
+      overlap > 0
+        ? `Add ${count} computed balances, replacing ${overlap} existing entries on the same dates.`
+        : `Add ${count} computed balances to your history.`,
+    csvImportedNote: 'Imported from Trade Republic',
     sampleWarning: 'Sample mode does not save your data. Create a private vault before importing sensitive information.',
     submit: 'Replace and import',
+    submitCsv: 'Add to history',
     submitBusy: 'Importing...',
     errorTooLarge: 'Choose a file smaller than 2 MB.',
     errorEncryptedFile:

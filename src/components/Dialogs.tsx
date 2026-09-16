@@ -13,17 +13,20 @@ import { format } from 'date-fns'
 import {
   emptyPlan,
   formatMoney,
+  mergeEntries,
   parseImport,
   planSchema,
   today,
   type Entry,
   type Plan,
 } from '../lib/finance'
+import { parseTradeRepublicCsv, type TradeRepublicImportResult } from '../lib/tradeRepublic'
 import {
   createSession,
   decryptVault,
   encryptPlan,
   getSyncToken,
+  rememberDevice,
   resolveVault,
   saveVault,
   setSyncToken,
@@ -287,6 +290,7 @@ export function AuthForm({
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [backup, setBackup] = useState<File | null>(null)
+  const [remember, setRemember] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   return (
@@ -350,6 +354,7 @@ export function AuthForm({
               await saveVault(result.plan, result.session)
             }
             localStorage.setItem('homestead:last-user', result.session.username)
+            if (remember) await rememberDevice(result.session)
             onUnlock(result.plan, result.session)
           } catch (problem) {
             setError(message(problem))
@@ -409,6 +414,15 @@ export function AuthForm({
             />
           </label>
         )}
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(event) => setRemember(event.target.checked)}
+          />
+          {t.auth.rememberDevice}
+        </label>
+        <small>{t.auth.rememberDeviceHint}</small>
         <FormError error={error} />
         <button className="button primary auth-submit" disabled={busy}>
           <KeyRound size={16} />
@@ -586,42 +600,125 @@ export function ImportDialog({
 }) {
   const { t, intlLocale } = useI18n()
   const message = genericError(t)
+  const [source, setSource] = useState<'json' | 'csv'>('json')
   const [candidate, setCandidate] = useState<Plan | null>(null)
+  const [csvResult, setCsvResult] = useState<TradeRepublicImportResult | null>(null)
+  const [startingBalance, setStartingBalance] = useState('0')
   const [error, setError] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [filename, setFilename] = useState('')
+
+  const resetFile = () => {
+    setError('')
+    setCandidate(null)
+    setCsvResult(null)
+    setConfirmed(false)
+    setFilename('')
+  }
+
+  const overlap = csvResult
+    ? csvResult.entries.filter((entry) => plan.entries.some((item) => item.date === entry.date)).length
+    : 0
+  const currencyMismatch = !!csvResult?.currencies.some((currency) => currency !== plan.goal.currency)
+  const ready = source === 'json' ? !!candidate && confirmed : !!csvResult && confirmed
+
   return (
     <Modal title={t.importDialog.title} subtitle={t.importDialog.subtitle} onClose={onClose} busy={busy}>
       <div className="stack-form">
-        <label className="file-drop">
-          <Upload size={26} />
-          <strong>{filename || t.importDialog.chooseFile}</strong>
-          <span>{t.importDialog.maxFileSize}</span>
-          <input
-            aria-label={t.importDialog.chooseFileAria}
-            type="file"
-            accept=".json,application/json"
-            onChange={async (event) => {
-              setError('')
-              setCandidate(null)
-              setConfirmed(false)
-              const file = event.target.files?.[0]
-              if (!file) return
-              setFilename(file.name)
-              try {
-                if (file.size > 2_000_000) throw new Error(t.importDialog.errorTooLarge)
-                const text = await file.text()
-                const parsed: unknown = JSON.parse(text)
-                if (parsed && typeof parsed === 'object' && 'ciphertext' in parsed)
-                  throw new Error(t.importDialog.errorEncryptedFile)
-                setCandidate(parseImport(text))
-              } catch (problem) {
-                setError(message(problem))
-              }
-            }}
-          />
-        </label>
-        {candidate && (
+        <div className="auth-tabs">
+          {(['json', 'csv'] as const).map((value) => (
+            <button
+              type="button"
+              key={value}
+              disabled={busy}
+              aria-pressed={source === value}
+              className={source === value ? 'active' : ''}
+              onClick={() => {
+                setSource(value)
+                resetFile()
+              }}
+            >
+              {value === 'json' ? t.importDialog.sourceJson : t.importDialog.sourceCsv}
+            </button>
+          ))}
+        </div>
+        {source === 'json' ? (
+          <label className="file-drop">
+            <Upload size={26} />
+            <strong>{filename || t.importDialog.chooseFile}</strong>
+            <span>{t.importDialog.maxFileSize}</span>
+            <input
+              aria-label={t.importDialog.chooseFileAria}
+              type="file"
+              accept=".json,application/json"
+              onChange={async (event) => {
+                resetFile()
+                const file = event.target.files?.[0]
+                if (!file) return
+                setFilename(file.name)
+                try {
+                  if (file.size > 2_000_000) throw new Error(t.importDialog.errorTooLarge)
+                  const text = await file.text()
+                  const parsed: unknown = JSON.parse(text)
+                  if (parsed && typeof parsed === 'object' && 'ciphertext' in parsed)
+                    throw new Error(t.importDialog.errorEncryptedFile)
+                  setCandidate(parseImport(text))
+                } catch (problem) {
+                  setError(message(problem))
+                }
+              }}
+            />
+          </label>
+        ) : (
+          <>
+            <p>
+              <small>{t.importDialog.csvHelp}</small>
+            </p>
+            <label>
+              {t.importDialog.startingBalanceLabel}
+              <div className="input-unit">
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000000"
+                  step="0.01"
+                  value={startingBalance}
+                  onChange={(event) => setStartingBalance(event.target.value)}
+                />
+                <span>{plan.goal.currency}</span>
+              </div>
+              <small>{t.importDialog.startingBalanceHint}</small>
+            </label>
+            <label className="file-drop">
+              <Upload size={26} />
+              <strong>{filename || t.importDialog.chooseCsvFile}</strong>
+              <span>{t.importDialog.maxCsvFileSize}</span>
+              <input
+                aria-label={t.importDialog.chooseCsvFileAria}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={async (event) => {
+                  resetFile()
+                  const file = event.target.files?.[0]
+                  if (!file) return
+                  setFilename(file.name)
+                  try {
+                    const text = await file.text()
+                    setCsvResult(
+                      parseTradeRepublicCsv(text, {
+                        startingBalance: Number(startingBalance) || 0,
+                        note: t.importDialog.csvImportedNote,
+                      }),
+                    )
+                  } catch (problem) {
+                    setError(message(problem))
+                  }
+                }}
+              />
+            </label>
+          </>
+        )}
+        {source === 'json' && candidate && (
           <>
             <div className="import-preview">
               <h3>{candidate.goal.name}</h3>
@@ -642,6 +739,35 @@ export function ImportDialog({
             {!session && <p className="form-warning">{t.importDialog.sampleWarning}</p>}
           </>
         )}
+        {source === 'csv' && csvResult && (
+          <>
+            <div className="import-preview">
+              <h3>{t.importDialog.csvPreviewSummary(csvResult.entries.length, csvResult.from, csvResult.to)}</h3>
+              <span>
+                {t.importDialog.csvPreviewLatest(
+                  formatMoney(csvResult.latestBalance, plan.goal.currency, false, intlLocale),
+                )}
+              </span>
+              {csvResult.skippedCount > 0 && (
+                <span>{t.importDialog.csvSkippedRows(csvResult.skippedCount)}</span>
+              )}
+            </div>
+            {currencyMismatch && (
+              <p className="form-warning">
+                {t.importDialog.csvCurrencyWarning(csvResult.currencies.join(', '), plan.goal.currency)}
+              </p>
+            )}
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(event) => setConfirmed(event.target.checked)}
+              />
+              {t.importDialog.csvMergeConfirm(csvResult.entries.length, overlap)}
+            </label>
+            {!session && <p className="form-warning">{t.importDialog.sampleWarning}</p>}
+          </>
+        )}
         <FormError error={error} />
         <div className="modal-actions">
           <button className="button secondary" disabled={busy} onClick={onClose}>
@@ -649,11 +775,14 @@ export function ImportDialog({
           </button>
           <button
             className="button primary"
-            disabled={!candidate || !confirmed || busy}
+            disabled={!ready || busy}
             onClick={async () => {
               try {
-                if (candidate) {
+                if (source === 'json' && candidate) {
                   await onSave(candidate)
+                  onClose()
+                } else if (source === 'csv' && csvResult) {
+                  await onSave({ ...plan, entries: mergeEntries(plan.entries, csvResult.entries) })
                   onClose()
                 }
               } catch (problem) {
@@ -662,7 +791,7 @@ export function ImportDialog({
             }}
           >
             <Upload size={16} />
-            {busy ? t.importDialog.submitBusy : t.importDialog.submit}
+            {busy ? t.importDialog.submitBusy : source === 'json' ? t.importDialog.submit : t.importDialog.submitCsv}
           </button>
         </div>
       </div>
