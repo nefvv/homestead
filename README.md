@@ -57,10 +57,33 @@ For shared accounts, cloud synchronization, recovery, or centrally enforced auth
 
 1. Import the repository into Vercel and set the **Root Directory** to `prr` (or the location of this directory in your repository).
 2. Use the **Vite** framework preset, Node.js 22 or newer, build command `npm run build`, and output directory `dist`.
-3. Deploy with HTTPS. No environment variables or server secrets are required.
+3. Deploy with HTTPS. Cross-device sync (`/api/vault`) additionally needs `SYNC_TOKEN` and a connected Vercel Blob store (which provides `BLOB_READ_WRITE_TOKEN`); without them the app still works, only sync is unavailable.
 4. Create your vault on the deployed domain or restore an encrypted backup there. Localhost storage is not automatically transferred.
 
 `vercel.json` adds a restrictive same-origin Content Security Policy, frame protection, no-referrer policy, and other browser security headers. Inline styles remain enabled for charts and dynamic progress widths. No deployment has been performed automatically.
+
+## Self-hosting with Docker
+
+The `Dockerfile` builds the app and a small Node server (`server/index.ts`, bundled with esbuild) into an image that runs as the unprivileged `node` user on port 3000. The server serves `dist/` with the same security headers as `vercel.json` and runs `api/vault.ts` unchanged.
+
+Storage is chosen at runtime by `api/_storage.ts`: with `BLOB_READ_WRITE_TOKEN` set it uses Vercel Blob, otherwise it stores vaults as JSON files under `STORAGE_DIR` (default `/data`), written atomically via a temp file and rename. Mount a volume at `/data` to keep them.
+
+```sh
+docker build --tag prr:local .
+docker run --detach --name prr --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+  --tmpfs /tmp --env SYNC_TOKEN=change-me --volume prr-data:/data \
+  --publish 127.0.0.1:3000:3000 prr:local
+```
+
+| Variable                | Default                | Purpose                                |
+| ----------------------- | ---------------------- | -------------------------------------- |
+| `SYNC_TOKEN`            | (unset: sync disabled) | Bearer token required by `/api/vault`  |
+| `BLOB_READ_WRITE_TOKEN` | (unset: local files)   | Use Vercel Blob instead of local files |
+| `STORAGE_DIR`           | `/data`                | Directory for local vault files        |
+| `STATIC_DIR`            | `/app/dist`            | Built app to serve                     |
+| `PORT`                  | `3000`                 | Listen port                            |
+
+`GET /healthz` returns `ok` for container health checks. Browser vaults are tied to the origin, so moving to a new domain requires an encrypted backup and restore (see Accounts and privacy).
 
 ## Checks
 

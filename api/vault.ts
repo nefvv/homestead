@@ -1,7 +1,8 @@
-import { get, put } from '@vercel/blob'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { readText, writeText } from './_storage.js'
 
-// Node.js Serverless Function (Vercel zero-config `/api` route).
+// Node.js Serverless Function (Vercel zero-config `/api` route), also served
+// by server/index.ts in the self-hosted Docker image.
 // Stores one opaque, client-encrypted vault blob per username so it can be
 // read back on another device. This server never sees a password or a
 // decrypted plan - only the same {version, salt, iv, ciphertext} shape
@@ -67,9 +68,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'GET') {
     try {
-      const result = await get(pathname, { access: 'private' })
-      if (!result) return res.status(404).json({ error: 'No synced vault for this username' })
-      const text = await new Response(result.stream).text()
+      const text = await readText(pathname)
+      if (text === null) return res.status(404).json({ error: 'No synced vault for this username' })
       res.setHeader('Content-Type', 'application/json')
       return res.status(200).end(text)
     } catch {
@@ -84,11 +84,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (Buffer.byteLength(body) > MAX_BODY_BYTES)
       return res.status(413).json({ error: 'Vault payload too large' })
     try {
-      await put(pathname, body, {
-        access: 'private',
-        contentType: 'application/json',
-        allowOverwrite: true,
-      })
+      await writeText(pathname, body)
       return res.status(200).json({ ok: true })
     } catch {
       return res.status(502).json({ error: 'Could not store the synced vault' })
